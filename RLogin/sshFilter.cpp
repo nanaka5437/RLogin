@@ -1047,15 +1047,19 @@ BOOL CFifoRcp::ReadLine(int nFd, CStringA &str)
 LPCTSTR CFifoRcp::MakePath(LPCTSTR base, LPCSTR name, CString &path)
 {
 	CString tmp = ((Cssh *)m_pSock)->LocalStr(name);
-	LPCTSTR p = tmp;
+	LPCTSTR p;
+	CString chk = tmp;
+
+	// only a single file name is allowed ("..", "." and "a/b" are rejected)
+	chk.TrimRight(_T(" ."));
+	if ( chk.IsEmpty() || tmp.Find(_T('/')) >= 0 )
+		return NULL;
 
 	path = base;
 	path += _T('\\');
 
 	for ( p = tmp ; *p != _T('\0') ; p++ ) {
-		if ( *p == _T('/') )
-			path += _T('\\');
-		else if ( *p == _T('\\') )
+		if ( *p == _T('\\') || *p == _T(':') )
 			path += _T('_');
 		else
 			path += *p;
@@ -1234,9 +1238,12 @@ void CFifoRcp::RcpDownLoad()
 			break;
 		case 'D':
 			Write(FIFO_STDOUT, (LPBYTE)"\0", 1);
-			if ( line.GetLength() > sizeof(name) || sscanf(line, "D%o %I64d %s", &st_mode, &st_size, name) != 3 )
+			if ( line.GetLength() > sizeof(name) || sscanf(line, "D%o %I64d %[^\r\n]", &st_mode, &st_size, name) != 3 )
 				goto ERRRET;
-			MakePath(PathList.GetHead(), name, path);
+			if ( MakePath(PathList.GetHead(), name, path) == NULL ) {
+				line = "illegal file name";
+				goto ERRRET;
+			}
 			if ( !CreateDirectory(path, NULL) ) {
 				line.Format("create directory error %d", GetLastError());
 				goto ERRRET;
@@ -1245,6 +1252,10 @@ void CFifoRcp::RcpDownLoad()
 			break;
 		case 'E':
 			Write(FIFO_STDOUT, (LPBYTE)"\0", 1);
+			if ( PathList.GetCount() <= 1 ) {
+				line = "unmatched end of directory";
+				goto ERRRET;
+			}
 			PathList.RemoveHead();
 			break;
 		case 'T':
@@ -1254,9 +1265,12 @@ void CFifoRcp::RcpDownLoad()
 			break;
 		case 'C':
 			Write(FIFO_STDOUT, (LPBYTE)"\0", 1);
-			if ( line.GetLength() > sizeof(name) || sscanf(line, "C%o %I64d %s", &st_mode, &st_size, name) != 3 )
+			if ( line.GetLength() > sizeof(name) || sscanf(line, "C%o %I64d %[^\r\n]", &st_mode, &st_size, name) != 3 )
 				goto ERRRET;
-			MakePath(PathList.GetHead(), name, path);
+			if ( MakePath(PathList.GetHead(), name, path) == NULL ) {
+				line = "illegal file name";
+				goto ERRRET;
+			}
 
 			if ( m_pProgDlg != NULL && m_pProgDlg->m_hWnd != NULL )
 				m_pProgDlg->SendMessage(WM_PROGUPDATE, PROG_UPDATE_FILENAME, (LPARAM)(LPCTSTR)path);
