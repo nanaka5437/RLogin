@@ -6284,13 +6284,19 @@ int CScript::Func06(int cmd, CScriptValue &local)
 		break;
 
 	case 16:	// tolower(s)
-		{
+		if ( local[0].GetType() == VALTYPE_WSTRING || local[0].GetType() == VALTYPE_DSTRING ) {
+			CStringW str((LPCWSTR)local[0]);
+			(*acc) = (LPCWSTR)str.MakeLower();
+		} else {
 			CStringA str((LPCSTR)local[0]);
 			(*acc) = (LPCSTR)str.MakeLower();
 		}
 		break;
 	case 17:	// toupper(s)
-		{
+		if ( local[0].GetType() == VALTYPE_WSTRING || local[0].GetType() == VALTYPE_DSTRING ) {
+			CStringW str((LPCWSTR)local[0]);
+			(*acc) = (LPCWSTR)str.MakeUpper();
+		} else {
 			CStringA str((LPCSTR)local[0]);
 			(*acc) = (LPCSTR)str.MakeUpper();
 		}
@@ -6613,7 +6619,7 @@ int CScript::Func03(int cmd, CScriptValue &local)
 	case 14:	// stat(f)
 		{
 			struct _stat32i64 st;
-			if ( _stat32i64((LPCSTR)local[0], &st) == 0 ) {
+			if ( _tstat32i64((LPCTSTR)local[0], &st) == 0 ) {
 				(*acc) = (int)1;
 				acc->RemoveAll();
 				(*acc)[_T("dev")]   = (int)st.st_dev;
@@ -6636,8 +6642,9 @@ int CScript::Func03(int cmd, CScriptValue &local)
 		{
 			int n;
 			CString tmp;
-			tmp = (LPCSTR)local[0];
-			if ( (n = tmp.ReverseFind('\\')) >= 0 || (n = tmp.ReverseFind(':')) >= 0 || (n = tmp.ReverseFind('/')) >= 0 )
+			tmp = (LPCTSTR)local[0];
+			n = max(tmp.ReverseFind(_T('\\')), max(tmp.ReverseFind(_T(':')), tmp.ReverseFind(_T('/'))));
+			if ( n >= 0 )
 				(*acc) = (LPCTSTR)tmp.Mid(n + 1);
 			else
 				(*acc) = (LPCTSTR)tmp;
@@ -6647,8 +6654,9 @@ int CScript::Func03(int cmd, CScriptValue &local)
 		{
 			int n;
 			CString tmp;
-			tmp = (LPCSTR)local[0];
-			if ( (n = tmp.ReverseFind('\\')) >= 0 || (n = tmp.ReverseFind(':')) >= 0 || (n = tmp.ReverseFind('/')) >= 0 )
+			tmp = (LPCTSTR)local[0];
+			n = max(tmp.ReverseFind(_T('\\')), max(tmp.ReverseFind(_T(':')), tmp.ReverseFind(_T('/'))));
+			if ( n >= 0 )
 				(*acc) = (LPCTSTR)tmp.Left(n);
 			else
 				(*acc) = (LPCTSTR)_T("");
@@ -6666,9 +6674,13 @@ int CScript::Func03(int cmd, CScriptValue &local)
 		break;
 	case 20:	// getcwd()
 		{
-			TCHAR tmp[_MAX_DIR];
-			if ( GetCurrentDirectory(_MAX_DIR, tmp) == 0 )
-				tmp[0] = '\0';
+			CString tmp;
+			DWORD len = GetCurrentDirectory(0, NULL);
+			if ( len > 0 ) {
+				if ( GetCurrentDirectory(len, tmp.GetBuffer(len)) >= len )
+					tmp.GetBuffer(len)[0] = _T('\0');
+				tmp.ReleaseBuffer();
+			}
 			(*acc) = (LPCTSTR)tmp;
 		}
 		break;
