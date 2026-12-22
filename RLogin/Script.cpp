@@ -1401,6 +1401,7 @@ void CScriptLex::SetBuf(void *pBuf, int nBufLen)
 	if ( m_Buf.m_Ptr != NULL ) {
 		delete [] m_Buf.m_Ptr;
 		m_Buf.m_Ptr = NULL;
+		m_Buf.m_Len = 0;
 	}
 	if ( pBuf == NULL )
 		return;
@@ -1438,7 +1439,7 @@ int CScriptLex::Compare(CScriptLex &data)
 		c = m_Complex.Compare(data.m_Complex);
 		break;
 	case LEX_INT64:
-		c = (int)((LONGLONG)*this - (LONGLONG)data);
+		c = ((LONGLONG)*this == (LONGLONG)data ? 0 : ((LONGLONG)*this < (LONGLONG)data ? (-1) : 1));
 		break;
 	case LEX_LABEL:
 	case LEX_LABELA:
@@ -1659,7 +1660,7 @@ int CScript::LexDigit(int ch)
 		return LEX_INT64;
 	} else {
 		UnGetChar(ch);
-		if ( val > 0xFFFFFFFF ) {
+		if ( val > 0x7FFFFFFF ) {
 			m_LexTmp = (LONGLONG)val;
 			return LEX_INT64;
 		} else {
@@ -1686,18 +1687,15 @@ DOUBLEFLOAT:
 		int n = 0, f = 1;
 
 		ch = GetChar();
-		if ( ch == '-' )
-			f = (-1);
-		else if ( ch == '+' )
-			f = 1;
-		else
+		if ( ch == '-' || ch == '+' ) {
+			f = (ch == '-' ? (-1) : 1);
+			ch = GetChar();
+		} else if ( ch < '0' || ch > '9' )
 			THROW(NULL);
 
-		while ( (ch = GetChar()) != EOF ) {
-			if ( ch >= '0' && ch <= '9' )
+		for ( ; ch >= '0' && ch <= '9' ; ch = GetChar() ) {
+			if ( n < 10000 )
 				n = n * 10 + (ch - '0');
-			else
-				break;
 		}
 		a = a * pow(10.0, n * f);
 	}
@@ -1746,7 +1744,7 @@ int CScript::LexEscape(int ch, CStringW *save)
 		}
 		UnGetChar(ch);
 	} else if ( ch >= '0' && ch <= '7' ) {
-		val = val - '0';
+		val = ch - '0';
 		for ( n = 0 ; (ch = GetChar()) != EOF && n < 2 ; n++ ) {
 			if ( ch >= '0' && ch <= '7' )
 				val = val * 8 + (ch - '0');
@@ -1956,7 +1954,7 @@ ENDOF:
 }
 int CScript::LexAdd(CScriptLex *lex)
 {
-	int c, n = 0;
+	int c, i, n = 0;
 
 	lex->m_Left = lex->m_Right = (-1);
 
@@ -1967,14 +1965,16 @@ int CScript::LexAdd(CScriptLex *lex)
 			if ( (c = m_LexData[n].Compare(*lex)) == 0 )
 				return n;
 			else if ( c < 0 ) {
-				if ( m_LexData[n].m_Left == (-1) )
-					return (m_LexData[n].m_Left = (int)m_LexData.Add(*lex));
-				else
+				if ( m_LexData[n].m_Left == (-1) ) {
+					i = (int)m_LexData.Add(*lex);		// may move m_LexData
+					return (m_LexData[n].m_Left = i);
+				} else
 					n = m_LexData[n].m_Left;
 			} else {
-				if ( m_LexData[n].m_Right == (-1) )
-					return (m_LexData[n].m_Right = (int)m_LexData.Add(*lex));
-				else
+				if ( m_LexData[n].m_Right == (-1) ) {
+					i = (int)m_LexData.Add(*lex);
+					return (m_LexData[n].m_Right = i);
+				} else
 					n = m_LexData[n].m_Right;
 			}
 		}
