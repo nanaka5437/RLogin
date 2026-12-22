@@ -6298,6 +6298,7 @@ void CServerEntry::SetIndex(int mode, CStringIndex &index)
 
 		index[_T("Proxy")][_T("Cmd")] = m_ProxyCmd;
 		index[_T("Proxy")][_T("Ssh")] = m_ProxySsh;
+		index[_T("Proxy")][_T("SSLKeep")] = m_ProxySSLKeep;
 
 		index[_T("Script")][_T("File")] = m_ScriptFile;
 		index[_T("Script")][_T("Text")] = m_ScriptStr;
@@ -6366,6 +6367,8 @@ void CServerEntry::SetIndex(int mode, CStringIndex &index)
 				m_ProxyCmd = index[n][i];
 			if ( (i = index[n].Find(_T("Ssh"))) >= 0 )
 				m_ProxySsh = index[n][i];
+			if ( (i = index[n].Find(_T("SSLKeep"))) >= 0 )
+				m_ProxySSLKeep = index[n][i];
 		}
 
 		if ( (n = index.Find(_T("Script"))) >= 0 ) {
@@ -6469,6 +6472,9 @@ void CServerEntry::DiffIndex(CServerEntry &orig, CStringIndex &index)
 
 	if ( m_ProxySsh.Compare(orig.m_ProxySsh) != 0 )
 		index[_T("Proxy")][_T("Ssh")] = m_ProxySsh;
+
+	if ( m_ProxySSLKeep != orig.m_ProxySSLKeep )
+		index[_T("Proxy")][_T("SSLKeep")] = m_ProxySSLKeep;
 
 	if ( m_ScriptFile.Compare(orig.m_ScriptFile) != 0 )
 		index[_T("Script")][_T("File")] = m_ScriptFile;

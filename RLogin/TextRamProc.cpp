@@ -851,14 +851,15 @@ void CProcTab::Init()
 void CProcTab::SetIndex(int mode, CStringIndex &index)
 {
 	int n;
+	CString str;
 	CProcNode node;
 
 	if ( mode ) {
-		index.SetSize((int)m_Data.GetSize());
 		for ( n = 0 ; n < (int)m_Data.GetSize() ; n++ ) {
-			index[n][_T("Type")] = m_Data[n].m_Type;
-			index[n][_T("Code")] = m_Data[n].m_Code;
-			index[n][_T("Name")] = m_Data[n].m_Name;
+			str.Format(_T("%d"), n);
+			index[str][_T("Type")] = m_Data[n].m_Type;
+			index[str][_T("Code")] = m_Data[n].m_Code;
+			index[str][_T("Name")] = m_Data[n].m_Name;
 		}
 	} else {
 		m_Data.RemoveAll();

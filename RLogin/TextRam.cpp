@@ -1512,7 +1512,7 @@ void CFontTab::SetIndex(int mode, CStringIndex &index)
 					if ( index[n][i].GetSize() > 13 )
 						pNode->m_Iso646Name[0] = index[n][i][13];
 					if ( index[n][i].GetSize() > 14 )
-						pNode->m_Iso646Name[0] = index[n][i][14];
+						pNode->m_Iso646Name[1] = index[n][i][14];
 
 					if ( index[n][i].GetSize() > 15 ) {
 						for ( a = 0 ; a < 13 && a < index[n][i][15].GetSize() ; a++ )
@@ -3193,7 +3193,7 @@ void CTextRam::SetIndex(int mode, CStringIndex &index)
 			}
 		}
 
-		for ( n = 0 ; n < 4 ; n++ )
+		for ( n = 0 ; n < 5 ; n++ )
 			index[_T("SendCharSet")].Add(m_SendCharSet[n]);
 
 		index[_T("BitMapFile")]   = m_BitMapFile;
@@ -3229,6 +3229,8 @@ void CTextRam::SetIndex(int mode, CStringIndex &index)
 		index[_T("RecvCrLf")]  = m_RecvCrLf;
 		index[_T("SendCrLf")]  = m_SendCrLf;
 
+		// RemoveAll makes the item, so that an empty list is written too
+		index[_T("ShellExec")].RemoveAll();
 		for ( n = 0 ; n < m_ShellExec.GetSize() ; n++ )
 			index[_T("ShellExec")].Add(m_ShellExec[n]);
 
@@ -3242,11 +3244,13 @@ void CTextRam::SetIndex(int mode, CStringIndex &index)
 				index[_T("MetaKeys")].Add(n);
 		}
 
+		index[_T("Option")].RemoveAll();
 		for ( n = 0 ; n < (32 * 16) ; n++ ) {
 			if ( IS_ENABLE(m_DefAnsiOpt, n) )
 				index[_T("Option")].Add(IndexToOption(n));
 		}
 
+		index[_T("SocketOpt")].RemoveAll();
 		for ( n = 0 ; n < (32 * 16) ; n++ ) {
 			if ( IS_ENABLE(m_OptTab, n) )
 				index[_T("SocketOpt")].Add(n);
@@ -3278,6 +3282,7 @@ void CTextRam::SetIndex(int mode, CStringIndex &index)
 
 		index[_T("GroupCast")] = m_GroupCast;
 
+		index[_T("InlineExt")].RemoveAll();
 		for ( n = 0 ; n < m_InlineExt.GetSize() ; n++ )
 			index[_T("InlineExt")].Add(m_InlineExt[n]);
 
@@ -3364,7 +3369,7 @@ void CTextRam::SetIndex(int mode, CStringIndex &index)
 		}
 
 		if ( (n = index.Find(_T("SendCharSet"))) >= 0 ) {
-			for ( i = 0 ; i < 4 && i < index[n].GetSize() ; i++ )
+			for ( i = 0 ; i < 5 && i < index[n].GetSize() ; i++ )
 				m_SendCharSet[i] = index[n][i];
 			UpdateEucJpMsCheck();
 		}
@@ -3668,9 +3673,9 @@ void CTextRam::DiffIndex(CTextRam &orig, CStringIndex &index)
 		}
 	}
 
-	for ( n = 0 ; n < 4 ; n++ ) {
+	for ( n = 0 ; n < 5 ; n++ ) {
 		if ( m_SendCharSet[n].Compare(orig.m_SendCharSet[n]) != 0 ) {
-			for ( n = 0 ; n < 4 ; n++ )
+			for ( n = 0 ; n < 5 ; n++ )
 				index[_T("SendCharSet")].Add(m_SendCharSet[n]);
 			break;
 		}
@@ -3740,6 +3745,7 @@ void CTextRam::DiffIndex(CTextRam &orig, CStringIndex &index)
 	m_ShellExec.SetString(str);
 	orig.m_ShellExec.SetString(wrk);
 	if ( str.Compare(wrk) != 0 ) {
+		index[_T("ShellExec")].RemoveAll();
 		for ( n = 0 ; n < m_ShellExec.GetSize() ; n++ )
 			index[_T("ShellExec")].Add(m_ShellExec[n]);
 	}
@@ -3835,6 +3841,7 @@ void CTextRam::DiffIndex(CTextRam &orig, CStringIndex &index)
 	m_InlineExt.SetString(str);
 	orig.m_InlineExt.SetString(wrk);
 	if ( str.Compare(wrk) != 0 ) {
+		index[_T("InlineExt")].RemoveAll();
 		for ( n = 0 ; n < m_InlineExt.GetSize() ; n++ )
 			index[_T("InlineExt")].Add(m_InlineExt[n]);
 	}
