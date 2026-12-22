@@ -1784,13 +1784,13 @@ BOOL CExtSocket::ProxyFunc()
 				if ( m_pFifoProxy->IsFdEvents(FIFO_STDIN, FD_READ) ) {
 					if ( m_pFifoProxy->GetDataSize(FIFO_EXTOUT) >= (m_pFifoProxy->m_nBufSize * 4) ) {
 						m_pFifoProxy->ResetFdEvents(FIFO_STDIN, FD_READ);
-						break;
+						return TRUE;
 					}
 				} else {
 					if ( m_pFifoProxy->GetDataSize(FIFO_EXTOUT) < (m_pFifoProxy->m_nBufSize * 2) )
 						m_pFifoProxy->SetFdEvents(FIFO_STDIN, FD_READ);
 					else
-						break;
+						return TRUE;
 				}
 			}
 			// no break;
@@ -2053,13 +2053,13 @@ BOOL CExtSocket::ProxyFunc()
 				if ( m_pFifoProxy->IsFdEvents(FIFO_STDIN, FD_READ) ) {
 					if ( m_pFifoProxy->GetDataSize(FIFO_EXTOUT) >= (m_pFifoProxy->m_nBufSize * 4) ) {
 						m_pFifoProxy->ResetFdEvents(FIFO_STDIN, FD_READ);
-						break;
+						return TRUE;
 					}
 				} else {
 					if ( m_pFifoProxy->GetDataSize(FIFO_EXTOUT) < (m_pFifoProxy->m_nBufSize * 2) )
 						m_pFifoProxy->SetFdEvents(FIFO_STDIN, FD_READ);
 					else
-						break;
+						return TRUE;
 				}
 
 			}
