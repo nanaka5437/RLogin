@@ -38,6 +38,9 @@ static char THIS_FILE[]=__FILE__;
 #define	ERR			(-1)
 #define TIMEOUT		(-2)
 #define RCDO		(-3)
+#define DUPBLK		(-4)		// Receive_blk: the last block again
+
+#define	CRCWAIT		3000		// ms, a repeated 'C' is ignored
 
 #define	ZBUFSIZE	(8 * 1024)
 #define FRTYPES		22
@@ -258,36 +261,48 @@ int CZModem::Send_blk(FILE *fp, int bk, int len, int crcopt, int hd)
     Bufferd_Flush();
     return len;
 }
-int CZModem::Receive_blk(char *tmp, int block, int crcopt)
+void CZModem::Receive_flush()
 {
-	int ch, bk, sum;
+	// skip the rest of a damaged block, the sender waits for the answer
+	for ( int n = 0 ; n < 0x10000 && !AbortCheck() ; n++ ) {
+		if ( Bufferd_Receive(1) < 0 )
+			break;
+	}
+}
+int CZModem::Receive_blk(char *tmp, int block, int crcopt, BOOL first)
+{
+	int ch, bk, num, sum;
 	int len = 128;
 
 RECHK:
 	if ( (ch = Bufferd_Receive(10)) < 0 )
 		return ch;
-	else if ( ch == EOT )
-		return EOT;
-	else if ( ch == CAN && Bufferd_Receive(1) == CAN )
+	else if ( ch == EOT ) {
+		if ( (ch = Bufferd_Receive(0, 200)) < 0 || ch == EOT )
+			return EOT;
+		goto BADBLK;		// nothing follows the real EOT
+	} else if ( ch == CAN && Bufferd_Receive(1) == CAN )
 		return CAN;
 	else if ( ch == SOH )
 		len = 128;
 	else if ( ch == STX )
 		len = 1024;
-	else {
+	else if ( first ) {			// messages before the transfer
 		SendEcho(ch);
 		goto RECHK;
-	}
+	} else
+		goto BADBLK;
 
 	if ( (bk = Bufferd_Receive(10)) < 0 )
 		return bk;
 	if ( (ch = Bufferd_Receive(10)) < 0 )
 		return ch;
-	if ( bk != (255 - ch) || bk != block )
-		goto RECHK;
+	if ( bk != (255 - ch) )
+		goto BADBLK;
+	num = bk;
 
 	if ( !Bufferd_ReceiveBuf(tmp, len, 10) )
-		goto RECHK;
+		return TIMEOUT;
 
 	if ( crcopt ) {
 		sum = CalCRC(tmp, len);
@@ -296,17 +311,24 @@ RECHK:
 		if ( (ch = Bufferd_Receive(10)) < 0 )
 			return ch;
 		if ( sum != ((bk << 8) | ch) )
-			goto RECHK;
+			goto BADBLK;
 	} else {
 		for ( sum = ch = 0 ; ch < len ; ch++ )
 			sum += tmp[ch];
 		if ( (ch = Bufferd_Receive(10)) < 0 )
 			return ch;
 		if ( ch != (sum & 0xFF) )
-			goto RECHK;
+			goto BADBLK;
 	}
 
-	return (len == 128 ? SOH : STX);
+	if ( num == block )
+		return (len == 128 ? SOH : STX);
+	else if ( !first && num == ((block - 1) & 0xFF) )
+		return DUPBLK;
+
+BADBLK:
+	Receive_flush();
+	return ERR;
 }
 int CZModem::XUpLoad()
 {
@@ -320,6 +342,7 @@ int CZModem::XUpLoad()
 	int block_len = 128;
     LONGLONG file_size;
     LONGLONG now_pos = 0L;
+	ULONGLONG send_tick = 0;
 
 	SetXonXoff(FALSE);
 
@@ -370,7 +393,11 @@ int CZModem::XUpLoad()
             _fseeki64(fp, now_pos, SEEK_SET);
 
         } else if ( ch == WANTCRC && Bufferd_ReceiveSize() == 0 ) {
+			// 'C' again, the first block is on the way
+			if ( now_pos > 0 || (send_len > 0 && (GetTickCount64() - send_tick) < CRCWAIT) )
+				continue;
             crcopt = TRUE;
+            _fseeki64(fp, now_pos, SEEK_SET);
 
 		} else if ( ch == CAN && Bufferd_Receive(1) == CAN ) {
 			Bufferd_Clear();
@@ -384,6 +411,7 @@ int CZModem::XUpLoad()
             continue;
         }
 
+		send_tick = GetTickCount64();
 		if ( (send_len = Send_blk(fp, bk, block_len, crcopt, 0)) == 0 ) {
             ef = TRUE;
 		} else if ( send_len < 0 )
@@ -438,6 +466,10 @@ int CZModem::XDownLoad()
 				break;
 			Bufferd_Send(NAK);
 		    Bufferd_Flush();
+		} else if ( st == 3 ) {		// the last block again
+			Bufferd_Send(ACK);
+		    Bufferd_Flush();
+			st = 1;
 		} else {
 			Bufferd_Send(ACK);
 		    Bufferd_Flush();
@@ -446,7 +478,7 @@ int CZModem::XDownLoad()
 			st = 1;
 		}
 
-		ch = Receive_blk(tmp, bk, crcopt);
+		ch = Receive_blk(tmp, bk, crcopt, (bk == 1 && now_pos == 0));
 
         if ( ch == EOT ) {
             Bufferd_Send(ACK);
@@ -467,7 +499,9 @@ int CZModem::XDownLoad()
 			st = 2;
 			now_pos += 1024;
 		    UpDownStat(now_pos);
-		} else if ( st == 0 ) {
+		} else if ( ch == DUPBLK ) {
+			st = 3;
+		} else if ( st == 0 && ch == TIMEOUT ) {
 			st = 1;
 			crcopt = FALSE;
 		} else
@@ -502,6 +536,7 @@ int CZModem::YUpLoad()
 	int block_len = 1024;
     LONGLONG file_size;
     LONGLONG now_pos = 0L;
+	ULONGLONG send_tick = 0;
 	BOOL sh = FALSE;
 
     SetXonXoff(FALSE);
@@ -525,9 +560,10 @@ int CZModem::YUpLoad()
 		ch = Bufferd_Receive(60);
 
 		if ( ch == WANTCRC ) {
-			if ( sh == FALSE ) {
+			if ( sh == FALSE || (GetTickCount64() - send_tick) >= CRCWAIT ) {
 				sh = TRUE;
 				Send_blk(fp, 0, block_len, TRUE, 1);
+				send_tick = GetTickCount64();
 			}
 		} else if ( ch == NAK ) {
             if ( ++nk >= 10 )
@@ -565,7 +601,11 @@ int CZModem::YUpLoad()
             _fseeki64(fp, now_pos, SEEK_SET);
 
         } else if ( ch == WANTCRC && Bufferd_ReceiveSize() == 0 ) {
+			// 'C' again, the first block is on the way
+			if ( now_pos > 0 || (send_len > 0 && (GetTickCount64() - send_tick) < CRCWAIT) )
+				continue;
             crcopt = TRUE;
+            _fseeki64(fp, now_pos, SEEK_SET);
 
 		} else if ( ch == CAN && Bufferd_Receive(1) == CAN ) {
 			Bufferd_Clear();
@@ -579,6 +619,7 @@ int CZModem::YUpLoad()
             continue;
         }
 
+		send_tick = GetTickCount64();
 		if ( (send_len = Send_blk(fp, bk, block_len, crcopt, 0)) == 0 ) {
             ef = TRUE;
 		} else if ( send_len < 0 )
@@ -588,7 +629,7 @@ int CZModem::YUpLoad()
 	while ( !AbortCheck() ) {
 		ch = Bufferd_Receive(60);
 
-		if ( ch == WANTCRC )
+		if ( ch == WANTCRC || (ch == NAK && ++nk < 10) )
 			Send_blk(fp, 0, block_len, TRUE, 2);
 		else if ( ch == ACK )
 			goto ENDRET;
@@ -628,6 +669,7 @@ int CZModem::YDownLoad()
     LONGLONG now_pos;
 	time_t file_time;
 	struct _utimbuf utm;
+	BOOL next = FALSE;
 
     SetXonXoff(FALSE);
 
@@ -646,13 +688,17 @@ RELOAD:
 		Bufferd_Send(WANTCRC);
 		Bufferd_Flush();
 
-		ch = Receive_blk(tmp, 0, TRUE);
+		ch = Receive_blk(tmp, 0, TRUE, TRUE);
 
 		if ( ch == CAN ) {
 			Bufferd_Clear();
 			goto ENDRET;
 		} else if ( ch == SOH || ch == STX )
 			break;
+		else if ( ch == EOT && next ) {		// the acknowledge of the last file was lost
+			Bufferd_Send(ACK);
+			Bufferd_Flush();
+		}
 
 		if ( ++nk > 4 )
 			goto CANRET;
@@ -701,6 +747,12 @@ RELOAD:
 				goto CANRET;
 			Bufferd_Send(NAK);
 		    Bufferd_Flush();
+		} else if ( st == 3 ) {		// the last block again
+			Bufferd_Send(ACK);
+			if ( bk == 1 && now_pos == 0 )
+				Bufferd_Send(WANTCRC);
+		    Bufferd_Flush();
+			st = 1;
 		} else {
 			Bufferd_Send(ACK);
 		    Bufferd_Flush();
@@ -709,7 +761,7 @@ RELOAD:
 			st = 1;
 		}
 
-		ch = Receive_blk(tmp, bk, TRUE);
+		ch = Receive_blk(tmp, bk, TRUE, FALSE);
 
         if ( ch == EOT ) {
             Bufferd_Send(ACK);
@@ -732,6 +784,8 @@ RELOAD:
 			st = 2;
 			now_pos += n;
 		    UpDownStat(now_pos);
+		} else if ( ch == DUPBLK ) {
+			st = 3;
 		}
 	}
 
@@ -743,6 +797,7 @@ RELOAD:
 		utm.modtime = (time_t)file_time;
 		_tutime(m_PathName, &utm);
 	}
+	next = TRUE;
 	goto RELOAD;
 
 CANRET:

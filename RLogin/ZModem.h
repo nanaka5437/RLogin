@@ -22,7 +22,7 @@ public:
 
 	int CalCRC(char *ptr, int len);
 	int Send_blk(FILE *fp, int bk, int len, int crcopt, int head);
-	int Receive_blk(char *tmp, int block, int crcopt);
+	int Receive_blk(char *tmp, int block, int crcopt, BOOL first);
 	void Receive_flush();
 
 	int XUpLoad();
