@@ -25,7 +25,8 @@ public:
 	CListCtrlExt m_List;
 	CString m_Title;
 	class CRLoginDoc *m_pDocument;
-	class CTextSave *m_pSave;
+	class CTextSave *m_pSave;		// the present screen, while an old row is shown
+	class CTextSave *m_pView;		// the old screen, while output is processed
 	CFileExt m_File;
 	CString m_TraceLogFile;
 	int m_TraceMaxCount;
@@ -34,6 +35,10 @@ public:
 	void SetString(int num, CString &str);
 	void WriteString(int num);
 	void DeleteAllItems();
+	BOOL IsScreenSize(class CTextSave *pSave);
+	BOOL BeginOutput();
+	void EndOutput();
+	void RestoreScreen();
 
 protected:
 	virtual void DoDataExchange(CDataExchange* pDX);    // DDX/DDV サポート
@@ -55,6 +60,17 @@ public:
 	afx_msg void OnTekClear();
 	afx_msg void OnEditCopy();
 	afx_msg void OnNcLButtonDown(UINT nHitTest, CPoint point);
+};
+
+// process output on the present screen
+class CTraceOutput
+{
+public:
+	class CTextRam *m_pTextRam;
+	BOOL m_bView;
+
+	CTraceOutput(class CTextRam *pTextRam);
+	~CTraceOutput();
 };
 
 //////////////////////////////////////////////////////////////////////

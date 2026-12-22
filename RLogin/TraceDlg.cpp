@@ -19,6 +19,7 @@ CTraceDlg::CTraceDlg(CWnd* pParent /*=NULL*/)
 {
 	m_pDocument = NULL;
 	m_pSave = NULL;
+	m_pView = NULL;
 	m_TraceMaxCount = 1000;
 	SizeGripDisable(TRUE);
 }
@@ -27,6 +28,77 @@ CTraceDlg::~CTraceDlg()
 {
 	if ( m_pSave != NULL )
 		delete m_pSave;
+	if ( m_pView != NULL )
+		delete m_pView;
+}
+
+BOOL CTraceDlg::IsScreenSize(CTextSave *pSave)
+{
+	return (pSave->m_Cols == m_pDocument->m_TextRam.m_Cols && pSave->m_Lines == m_pDocument->m_TextRam.m_Lines ? TRUE : FALSE);
+}
+BOOL CTraceDlg::BeginOutput()
+{
+	if ( m_pSave == NULL || m_pView != NULL || m_pDocument == NULL || m_pDocument->m_TextRam.m_bTraceActive )
+		return FALSE;
+
+	// with another size the window would be resized for every output
+	if ( !IsScreenSize(m_pSave) ) {
+		RestoreScreen();
+		return FALSE;
+	}
+
+	m_pView = m_pDocument->m_TextRam.GETSAVERAM(SAVEMODE_ALL);
+	m_pDocument->m_TextRam.SETSAVERAM(m_pSave);
+
+	return TRUE;
+}
+void CTraceDlg::EndOutput()
+{
+	if ( m_pSave == NULL || m_pView == NULL )
+		return;
+
+	if ( !IsScreenSize(m_pView) ) {		// stay on the present screen
+		RestoreScreen();
+		return;
+	}
+
+	delete m_pSave;
+	m_pSave = m_pDocument->m_TextRam.GETSAVERAM(SAVEMODE_ALL);
+
+	m_pDocument->m_TextRam.SETSAVERAM(m_pView);
+	delete m_pView;
+	m_pView = NULL;
+
+	m_pDocument->m_TextRam.FLUSH();
+}
+void CTraceDlg::RestoreScreen()
+{
+	if ( m_pSave == NULL )
+		return;
+
+	if ( m_pView == NULL && m_pDocument != NULL )
+		m_pDocument->m_TextRam.SETSAVERAM(m_pSave);
+
+	delete m_pSave;
+	m_pSave = NULL;
+
+	if ( m_pView != NULL )
+		delete m_pView;
+	m_pView = NULL;
+
+	if ( m_pDocument != NULL )
+		m_pDocument->m_TextRam.FLUSH();
+}
+
+CTraceOutput::CTraceOutput(CTextRam *pTextRam)
+{
+	m_pTextRam = pTextRam;
+	m_bView = (pTextRam->m_pTraceWnd != NULL ? pTextRam->m_pTraceWnd->BeginOutput() : FALSE);
+}
+CTraceOutput::~CTraceOutput()
+{
+	if ( m_bView && m_pTextRam->m_pTraceWnd != NULL )
+		m_pTextRam->m_pTraceWnd->EndOutput();
 }
 
 void CTraceDlg::DoDataExchange(CDataExchange* pDX)
@@ -255,6 +327,7 @@ void CTraceDlg::OnSize(UINT nType, int cx, int cy)
 
 void CTraceDlg::OnClose()
 {
+	RestoreScreen();
 	DeleteAllItems();
 
 	m_List.SaveColumn(_T("TraceDlg"));
@@ -295,7 +368,7 @@ void CTraceDlg::OnLvnItemchangedList(NMHDR *pNMHDR, LRESULT *pResult)
 	if ( pNMLV->uNewState != (LVIS_FOCUSED | LVIS_SELECTED) )
 		return;
 
-	if ( num < 0 || num >= m_List.GetItemCount() || m_pDocument == NULL )
+	if ( num < 0 || num >= m_List.GetItemCount() || m_pDocument == NULL || m_pView != NULL )
 		return;
 
 	if ( m_pSave == NULL )
@@ -326,11 +399,7 @@ void CTraceDlg::OnLvnItemchangedList(NMHDR *pNMHDR, LRESULT *pResult)
 
 void CTraceDlg::OnNMKillfocusList(NMHDR *pNMHDR, LRESULT *pResult)
 {
-	if ( m_pSave != NULL ) {
-		m_pDocument->m_TextRam.SETSAVERAM(m_pSave);
-		delete m_pSave;
-		m_pSave = NULL;
-	}
+	RestoreScreen();
 
 	*pResult = 0;
 }
@@ -412,6 +481,7 @@ void CTraceDlg::OnEditCopy()
 
 void CTraceDlg::OnTekClear()
 {
+	RestoreScreen();
 	DeleteAllItems();
 
 	if ( m_pDocument != NULL )

@@ -4617,6 +4617,8 @@ void CTextRam::SetKanjiMode(int mode)
 }
 int CTextRam::Write(LPBYTE lpBuf, int nBufLen, BOOL *sync)
 {
+	CTraceOutput output(this);
+
 	if ( m_ReserveBuffer.GetSize() > 0 ) {
 		for ( int i = 0 ; i < 2048 && i < m_ReserveBuffer.GetSize() ; i++ )
 			fc_FuncCall(m_ReserveBuffer.GetByte());
@@ -9617,7 +9619,8 @@ void CTextRam::FLUSH()
 			m_bTraceUpdate = FALSE;
 		}
 
-		m_pTraceWnd->m_List.EnsureVisible(m_pTraceWnd->m_List.GetItemCount() - 1, FALSE);
+		if ( m_pTraceWnd->m_pSave == NULL )
+			m_pTraceWnd->m_List.EnsureVisible(m_pTraceWnd->m_List.GetItemCount() - 1, FALSE);
 		m_pTraceWnd->m_List.UnlockWindowUpdate();
 	}
 }
@@ -11709,6 +11712,7 @@ void CTextRam::PUTSTR(LPBYTE lpBuf, int nBufLen)
 	if ( nBufLen <= 0 )
 		return;
 
+	CTraceOutput output(this);
 	CBuffer tmp(nBufLen);
 
 	tmp.Apend(lpBuf, nBufLen);
