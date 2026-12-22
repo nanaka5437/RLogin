@@ -1745,7 +1745,8 @@ BOOL Cssh::IsAgentLock()
 		CMutex Mutex(FALSE, _T("RLogin_SSH2_AGENT"), NULL);
 		if ( GetLastError() == ERROR_ALREADY_EXISTS )
 			rc = TRUE;
-	}
+	} else
+		rc = TRUE;		// locked by this session
 
 	m_AgentSemaphore.Unlock();
 	return rc;
