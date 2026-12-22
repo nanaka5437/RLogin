@@ -7123,6 +7123,7 @@ void CTextRam::fc_DECMC(DWORD ch)
 
 	case 10:
 		MediaCopy(0, m_Lines - 1);
+		break;
 	case 11:
 		MediaCopy(0 - m_HisLen + m_Lines, m_Lines - 1);
 		break;
