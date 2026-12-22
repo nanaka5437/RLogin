@@ -2579,10 +2579,10 @@ void CRLoginDoc::OnSetOption()
 	dlg.m_pParamTab = &(m_ParamTab);
 	dlg.m_pDocument = this;
 
-	if ( dlg.DoModal() != IDOK )
+	if ( dlg.DoModal() == IDOK )
+		UpdateOption(&dlg);
+	else if ( !dlg.m_bApplied )
 		return;
-
-	UpdateOption(&dlg);
 
 	if ( dlg.m_ModFlag != 0 || dlg.m_bModified ) {
 		SetModifiedFlag(TRUE);

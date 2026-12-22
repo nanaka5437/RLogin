@@ -68,6 +68,7 @@ COptDlg::COptDlg(LPCTSTR pszCaption, CWnd* pParentWnd)
 
 	m_ModFlag   = 0;
 	m_bModified = FALSE;
+	m_bApplied  = FALSE;
 	m_bOptFixed = FALSE;
 
 	m_pEntry    = NULL;
@@ -436,6 +437,8 @@ void COptDlg::OnApplyNow()
 			pPage->OnApply();
 	}
 
+	m_bApplied = TRUE;
+
 	if ( m_pDocument != NULL )
 		m_pDocument->UpdateOption(this);
 }
@@ -482,6 +485,8 @@ void COptDlg::OnDoInit()
 		m_pDocument->UpdateAllViews(NULL, UPDATE_INITPARA, NULL);
 
 	m_ModFlag   = 0;
+	m_bApplied  = TRUE;
+	SetModified(TRUE);
 }
 void COptDlg::OnSelchangedTree(NMHDR *pNMHDR, LRESULT *pResult)
 {
