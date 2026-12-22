@@ -1240,7 +1240,10 @@ void CRLoginView::SetCaret()
 
 		switch(reqType) {
 		case 0: case 1: case 3: case 5:	// blink
-			if ( (n = GetCaretBlinkTime() * 2) < 200 ) {
+			if ( GetCaretBlinkTime() == INFINITE ) {
+				m_CaretAnimeMax = 1;
+				m_CaretAnimeClock = 600;
+			} else if ( (n = GetCaretBlinkTime() * 2) < 200 ) {
 				m_CaretAnimeMax = 2;
 				m_CaretAnimeClock = 100;
 			} else if ( !pDoc->m_TextRam.IsOptEnable(TO_RLCARETANI) ) {
