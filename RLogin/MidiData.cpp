@@ -229,6 +229,7 @@ int CNode::SetEvent(DWORD pos, BYTE *pData)
 CNodeList::CNodeList()
 {
 	m_Now = NULL;
+	m_pTop = NULL;
 	m_nTrack = 0;
 	m_ActiveCh = 0;
 }
@@ -259,43 +260,72 @@ CNode *CNodeList::Link(CNode *pNode)
 	if ( (pNode->m_Cmd & 0xFF00) == 0 && (pNode->m_Cmd & 0xF0) != 0xF0 )
 		m_ActiveCh |= (1 << (pNode->m_Cmd & 0x0F));
 
-	if ( m_Now == NULL ) {
-		pNode->m_Back = pNode->m_Next = NULL;
-		m_Now = pNode;
+	// behind the last event that is not later
+	std::map<DWORD, CNode *>::iterator it = m_LastMap.upper_bound(pNode->m_Pos);
+
+	if ( it != m_LastMap.begin() ) {
+		--it;
+		pNode->m_Back = it->second;
+		pNode->m_Next = it->second->m_Next;
 	} else {
-		while ( pNode->m_Pos < m_Now->m_Pos ) {
-			if ( m_Now->m_Back == NULL ) {
-				m_Now->m_Back = pNode;
-				pNode->m_Back = NULL;
-				pNode->m_Next = m_Now;
-				m_Now = pNode;
-				return m_Now;
-			}
-			m_Now = m_Now->m_Back;
-		}
-		while ( pNode->m_Pos >= m_Now->m_Pos ) {
-			if ( m_Now->m_Next == NULL ) {
-				m_Now->m_Next = pNode;
-				pNode->m_Back = m_Now;
-				pNode->m_Next = NULL;
-				m_Now = pNode;
-				return m_Now;
-			}
-			m_Now = m_Now->m_Next;
-		}
-		pNode->m_Back = m_Now->m_Back;
-		m_Now->m_Back = pNode;
-		pNode->m_Next = m_Now;
-		if ( pNode->m_Back != NULL )
-			pNode->m_Back->m_Next = pNode;
-		m_Now = pNode;
+		pNode->m_Back = NULL;
+		pNode->m_Next = m_pTop;
+		m_pTop = pNode;
 	}
+
+	if ( pNode->m_Back != NULL )
+		pNode->m_Back->m_Next = pNode;
+	if ( pNode->m_Next != NULL )
+		pNode->m_Next->m_Back = pNode;
+
+	m_LastMap[pNode->m_Pos] = pNode;
+	m_Now = pNode;
+
+	DWORD key;
+	if ( FindKey(pNode, key) )
+		m_FindMap.insert(std::make_pair(std::make_pair(key, pNode->m_Pos), pNode));
 
 	return pNode;
 }
 
+BOOL CNodeList::FindKey(CNode *pNode, DWORD &key)
+{
+	switch(pNode->m_Cmd & 0xFFF0) {
+	case 0x80:		// Note off
+		key = pNode->m_Pam.m_DWord;
+		return TRUE;
+	case 0xE0:		// Pitch bend
+		key = pNode->m_Cmd;
+		return TRUE;
+	}
+	return FALSE;
+}
+
 void CNodeList::Unlink(CNode *pNode)
 {
+	if ( m_pTop == pNode )
+		m_pTop = pNode->m_Next;
+
+	DWORD key;
+	std::map<DWORD, CNode *>::iterator it = m_LastMap.find(pNode->m_Pos);
+
+	if ( it != m_LastMap.end() && it->second == pNode ) {
+		if ( pNode->m_Back != NULL && pNode->m_Back->m_Pos == pNode->m_Pos )
+			it->second = pNode->m_Back;
+		else
+			m_LastMap.erase(it);
+	}
+
+	if ( FindKey(pNode, key) ) {
+		std::pair<CNodeFind::iterator, CNodeFind::iterator> range = m_FindMap.equal_range(std::make_pair(key, pNode->m_Pos));
+		for ( CNodeFind::iterator i = range.first ; i != range.second ; ++i ) {
+			if ( i->second == pNode ) {
+				m_FindMap.erase(i);
+				break;
+			}
+		}
+	}
+
 	if ( pNode->m_Back != NULL )
 		pNode->m_Back->m_Next = pNode->m_Next;
 
@@ -444,6 +474,9 @@ void CNodeList::RemoveAll()
 		m_Now = pNode->m_Next;
 		delete pNode;
 	}
+	m_LastMap.clear();
+	m_FindMap.clear();
+	m_pTop = NULL;
 	m_nTrack = 0;
 	m_ActiveCh = 0;
 }
@@ -589,6 +622,7 @@ const class CMMLData & CMMLData::operator = (class CMMLData &data)
 CMidiData::CMidiData(CWnd *pWnd)
 {
 	m_mmlNest = 0;
+	m_JointWork = 0;
 	m_Size = m_Pos = 0;
 	m_PlayMode = 0;
 	m_DivVal = 96;
@@ -2041,11 +2075,11 @@ BOOL CMidiData::UpdateJoint(CMMLData *pLast, CMMLData *pNext, int nTai)
 {
 	CMMLData *pTemp;
 
-	if ( pLast == NULL || pNext == NULL )
+	if ( pLast == NULL || pNext == NULL || ++m_JointWork > MML_JOINTWORK )
 		return FALSE;
 
 	if ( pLast->m_Cmd == 0x10 ) {			// 和音
-		for ( pTemp = pLast->m_pLink ; pTemp != NULL ; pTemp = pTemp->m_pNext )
+		for ( pTemp = pLast->m_pLink ; pTemp != NULL && m_JointWork <= MML_JOINTWORK ; pTemp = pTemp->m_pNext )
 			UpdateJoint(pTemp, pNext, nTai);
 		return FALSE;
 	} else if ( pLast->m_Cmd == 0x00 || pLast->m_Cmd == 0x20 ) {	// 連符
@@ -2062,6 +2096,8 @@ BOOL CMidiData::UpdateJoint(CMMLData *pLast, CMMLData *pNext, int nTai)
 		for ( pTemp = pNext->m_pLink ; pTemp != NULL ; pTemp = pTemp->m_pNext ) {
 			if ( UpdateJoint(pLast, pTemp, nTai) )
 				return TRUE;
+			if ( m_JointWork > MML_JOINTWORK )
+				return FALSE;
 		}
 		pLast->m_Gate = 100;
 		pLast->m_bTai = FALSE;
@@ -2164,6 +2200,7 @@ void CMidiData::UpdateStep(CMMLData *pData)
 		}
 		UpdateStep(pData->m_pLink);
 		UpdateStep(pData->m_pWork);
+		m_JointWork = 0;
 		UpdateJoint(pData->m_pLink, pData->m_pWork, pData->m_Note);
 		break;
 	}
@@ -2171,8 +2208,9 @@ void CMidiData::UpdateStep(CMMLData *pData)
 void CMidiData::UpdateData(CMMLData *pData)
 {
 	int step[16];
-	CNode *pNode, *pNext;
+	CNode *pNode;
 	CNode *pOnNode, *pOffNode;
+	CNodeFind::iterator it;
 	DWORD OnPos, OffPos;
 	CMMLData *pTemp;
 
@@ -2240,12 +2278,11 @@ void CMidiData::UpdateData(CMMLData *pData)
 		m_mmlPos[pData->m_Track] += pData->m_Step;
 		pOnNode = AddNode(OnPos, pData->m_Track, 0x90 | pData->m_Track, pData->m_Note, pData->m_Velo);
 		pOffNode = AddNode(OffPos, pData->m_Track, 0x80 | pData->m_Track, pData->m_Note, 0);
-		for ( pNode = pOnNode->m_Next ; pNode != NULL && pNode != pOffNode ; pNode = pNext ) {
-			pNext = pNode->m_Next;
-			if ( pNode->m_Pos >= pOffNode->m_Pos )
-				break;
+		it = m_FindMap.upper_bound(std::make_pair(pOffNode->m_Pam.m_DWord, pOnNode->m_Pos));
+		while ( it != m_FindMap.end() && it->first.first == pOffNode->m_Pam.m_DWord && it->first.second < pOffNode->m_Pos ) {
+			pNode = (it++)->second;
 			// 同じノートオフを削除
-			if ( pNode->m_Cmd == pOffNode->m_Cmd && pNode->m_Pam.m_DWord == pOffNode->m_Pam.m_DWord ) {
+			if ( pNode != pOffNode && pNode->m_Cmd == pOffNode->m_Cmd && pNode->m_Pam.m_DWord == pOffNode->m_Pam.m_DWord ) {
 				DeleteNode(pNode);
 			}
 		}
@@ -2266,12 +2303,11 @@ void CMidiData::UpdateData(CMMLData *pData)
 	case 0xE0:
 		pOnNode = AddNode((pData->m_bBase ? m_mmlBase[pData->m_Track] : m_mmlPos[pData->m_Track])	+ pData->m_Time, 
 					pData->m_Track, pData->m_Cmd | pData->m_Track, pData->m_Note, pData->m_Velo);
-		for ( pNode = pOnNode->m_Back ; pNode != NULL ; pNode = pNext ) {
-			pNext = pNode->m_Back;
+		it = m_FindMap.lower_bound(std::make_pair((DWORD)pOnNode->m_Cmd, pOnNode->m_Pos));
+		while ( it != m_FindMap.end() && it->first.first == (DWORD)pOnNode->m_Cmd && it->first.second == pOnNode->m_Pos ) {
+			pNode = (it++)->second;
 			// 同じ位置のピッチベンドを削除
-			if ( pOnNode->m_Pos != pNode->m_Pos )
-				break;
-			if ( pOnNode->m_Cmd == pNode->m_Cmd ) {
+			if ( pNode != pOnNode ) {
 				DeleteNode(pNode);
 			}
 		}
