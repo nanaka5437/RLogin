@@ -1403,7 +1403,7 @@ BOOL CRLoginDoc::EntryText(CString &name, LPCWSTR match, BOOL bCtrl, CStringArra
 				if ( *s != _T('}') ) {
 					tmp += *(str++);
 					tmp += *(str++);
-					break;
+					continue;
 				}
 				str = s + 1;
 				EnvironText(env, tmp);
