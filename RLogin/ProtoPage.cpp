@@ -99,6 +99,7 @@ void CProtoPage::DoInit()
 	m_RsaExt      = m_pSheet->m_pParamTab->m_RsaExt;
 	m_VerIdent    = m_pSheet->m_pParamTab->m_VerIdent;
 	m_PluginAuth  = m_pSheet->m_pParamTab->m_PluginAuth;
+	m_TtyMode.Copy(m_pSheet->m_pParamTab->m_TtyMode);
 
 	m_x11AuthFlag = m_pSheet->m_pParamTab->m_x11AuthFlag;
 	m_x11AuthName = m_pSheet->m_pParamTab->m_x11AuthName;
@@ -148,6 +149,7 @@ BOOL CProtoPage::OnApply()
 	m_pSheet->m_pParamTab->m_RsaExt      = m_RsaExt;
 	m_pSheet->m_pParamTab->m_VerIdent    = m_VerIdent;
 	m_pSheet->m_pParamTab->m_PluginAuth  = m_PluginAuth;
+	m_pSheet->m_pParamTab->m_TtyMode.Copy(m_TtyMode);
 
 	m_pSheet->m_pParamTab->m_x11AuthFlag = m_x11AuthFlag;
 	m_pSheet->m_pParamTab->m_x11AuthName = m_x11AuthName;
@@ -237,11 +239,15 @@ void CProtoPage::OnSshPfd()
 void CProtoPage::OnSshTtyMode()
 {
 	CTtyModeDlg dlg;
+	CParamTab tab;
 
-	dlg.m_pParamTab = m_pSheet->m_pParamTab;
+	tab.m_TtyMode.Copy(m_TtyMode);
+	dlg.m_pParamTab = &tab;
 
 	if ( dlg.DoModal() != IDOK )
 		return;
+
+	m_TtyMode.Copy(tab.m_TtyMode);
 
 	SetModified(TRUE);
 	m_pSheet->m_ModFlag |= (UMOD_PARAMTAB);

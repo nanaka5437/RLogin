@@ -43,6 +43,7 @@ public:
 	CString m_IconName;
 	BOOL m_bOptFixed;
 	CString m_OptFixEntry;
+	CStrScript m_ChatScript;
 
 public:
 	void DoInit();
