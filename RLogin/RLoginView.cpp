@@ -561,7 +561,7 @@ void CRLoginView::OnDraw(CDC* pDC)
 		} else
 			pOldBitMap = (CBitmap *)TempDC.SelectObject(&m_TekBitmap);
 
-		pDC->BitBlt(drawbox.left, drawbox.top, drawbox.Width(), drawbox.Height(), &TempDC, 0, 0, SRCINVERT);
+		pDC->BitBlt(drawbox.left, drawbox.top, drawbox.Width(), drawbox.Height(), &TempDC, drawbox.left, drawbox.top, SRCINVERT);
 
 		TempDC.SelectObject(pOldBitMap);
 	}
