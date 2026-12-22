@@ -96,7 +96,7 @@ int	CKermit::ChkSumType2(BYTE *p, int len)
 {
 	int sum = 0;
 	while ( len-- > 0 )
-		sum = (sum + *(p++)) & 0377;
+		sum = (sum + *(p++)) & 07777;
     return sum;
 }
 int	CKermit::ChkSumType3(BYTE *p, int len)
