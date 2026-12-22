@@ -3297,6 +3297,42 @@ CString CRLoginApp::GetProfileString(LPCTSTR lpszSection, LPCTSTR lpszEntry, LPC
 		return (LPCTSTR)work.m_Data;
 	}
 }
+static BOOL ProfileEscapeStr(LPCTSTR value, CString &str)
+{
+	// GetPrivateProfileString removes outer spaces and quotes, the file has one line
+	// for a value and uses the ANSI code page. Returns TRUE if str must be saved as *_W
+	BOOL bEsc = FALSE;
+	CString tmp;
+	CStringA mbs;
+
+	str.Empty();
+
+	for ( LPCTSTR p = value ; *p != _T('\0') ; p++ ) {
+		BOOL bCode = FALSE;
+
+		if ( *p < _T(' ') )
+			bCode = TRUE;
+		else if ( *p <= _T('~') )
+			bCode = ((p == value || p[1] == _T('\0')) && (*p == _T(' ') || *p == _T('"') || *p == _T('\'')));
+		else {
+			mbs = *p;
+			tmp = mbs;
+			bCode = (tmp.GetLength() != 1 || tmp[0] != *p);
+		}
+
+		if ( bCode ) {
+			tmp.Format(_T("\\u%04X"), *p);
+			str += tmp;
+			bEsc = TRUE;
+		} else {
+			if ( *p == _T('\\') )
+				str += *p;
+			str += *p;
+		}
+	}
+
+	return bEsc;
+}
 BOOL CRLoginApp::WriteProfileString(LPCTSTR lpszSection, LPCTSTR lpszEntry, LPCTSTR lpszValue)
 {
 	if ( m_pszRegistryKey != NULL )
@@ -3310,27 +3346,11 @@ BOOL CRLoginApp::WriteProfileString(LPCTSTR lpszSection, LPCTSTR lpszEntry, LPCT
 
 		BOOL bRet;
 		CString wstrEntry;
-		CStringA mbs(lpszValue);
-		CString str(mbs);
+		CString str;
 
 		wstrEntry.Format(_T("%s_W"), lpszEntry);
 
-		if ( str.Compare(lpszValue) != 0 ) {
-			LPCTSTR p = lpszValue;
-			str.Empty();
-			while ( *p != _T('\0') ) {
-				mbs = *p;
-				if ( *p != _T('?') && (mbs.IsEmpty() || mbs.Compare("?") == 0) ) {
-					CString fmt;
-					fmt.Format(_T("\\u%04X"), *(p++));
-					str += fmt;
-				} else if ( *p == _T('\\') ) {
-					str += *p;
-					str += *(p++);
-				} else
-					str += *(p++);
-			}
-
+		if ( ProfileEscapeStr(lpszValue, str) ) {
 #ifdef	USE_PRIPROEXT
 			bRet = WritePrivateProfileExtension(lpszSection, wstrEntry, str);
 			WritePrivateProfileExtension(lpszSection, lpszEntry, NULL);
@@ -3507,6 +3527,8 @@ void CRLoginApp::GetProfileKeys(LPCTSTR lpszSection, CStringArrayExt &stra)
 				key += *(p++);
 			if ( key.Right(2).Compare(_T("_#")) == 0 )
 				key.Delete(key.GetLength() - 2, 2);
+			else if ( key.Right(2).Compare(_T("_W")) == 0 && IsListEntry(key.Left(key.GetLength() - 2)) )
+				key.Delete(key.GetLength() - 2, 2);
 #ifdef	USE_PRIPROEXT
 			else if ( key.Right(5).Compare(_T("_#NUM")) == 0 )
 				key.Delete(key.GetLength() - 5, 5);
@@ -3541,6 +3563,14 @@ void CRLoginApp::DelProfileEntry(LPCTSTR lpszSection, LPCTSTR lpszEntry)
 
 		CString compEntry;
 		compEntry.Format(_T("%s_#"), lpszEntry);
+
+#ifdef	USE_PRIPROEXT
+		WritePrivateProfileExtension(lpszSection, compEntry, NULL);
+#else
+		WritePrivateProfileString(lpszSection, compEntry, NULL, m_pszProfileName);
+#endif
+
+		compEntry.Format(_T("%s_W"), lpszEntry);
 
 #ifdef	USE_PRIPROEXT
 		WritePrivateProfileExtension(lpszSection, compEntry, NULL);
@@ -3946,22 +3976,7 @@ BOOL CRLoginApp::SavePrivateProfileKey(HKEY hKey, CFile *file, BOOL bRLoginApp)
 				break;
 			}
 			*((LPTSTR)(pData + size)) = L'\0';
-			str = TstrToMbs((LPCTSTR)pData);
-			if ( str.Compare((LPCTSTR)pData) != 0 ) {
-				LPCTSTR p = (LPCTSTR)pData;
-				str.Empty();
-				while ( *p != _T('\0') ) {
-					mbs = *p;
-					if ( *p != _T('?') && (mbs.IsEmpty() || mbs.Compare("?") == 0) ) {
-						CString fmt;
-						fmt.Format(_T("\\u%04X"), *(p++));
-						str += fmt;
-					} else if ( *p == _T('\\') ) {
-						str += *p;
-						str += *(p++);
-					} else
-						str += *(p++);
-				}
+			if ( ProfileEscapeStr((LPCTSTR)pData, str) ) {
 				ASSERT(str.GetLength() < 0x10000);
 				mbs.Format("%s_W=%s\r\n", TstrToMbs(name), TstrToMbs(str));
 				break;
