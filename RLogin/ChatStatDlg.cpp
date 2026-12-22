@@ -3,6 +3,8 @@
 
 #include "stdafx.h"
 #include "RLogin.h"
+#include "MainFrm.h"
+#include "RLoginDoc.h"
 #include "ChatStatDlg.h"
 
 
@@ -14,6 +16,7 @@ CChatStatDlg::CChatStatDlg(CWnd* pParent /*=NULL*/)
 	: CDialogExt(CChatStatDlg::IDD, pParent)
 {
 	m_Counter = 0;
+	m_pDoc = NULL;
 }
 
 CChatStatDlg::~CChatStatDlg()
@@ -72,7 +75,10 @@ void CChatStatDlg::OnTimer(UINT_PTR nIDEvent)
 
 void CChatStatDlg::OnOK()
 {
-	CWnd *pWnd = GetParent();
+	CWnd *pWnd = (m_pDoc != NULL ? m_pDoc->GetAciveView() : GetParent());
+
+	KillTimer(1028);
+
 	if ( pWnd != NULL )
 		pWnd->PostMessage(WM_COMMAND, ID_CHARSCRIPT_END);
 	CDialogExt::OnOK();
