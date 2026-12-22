@@ -161,6 +161,7 @@ BOOL CMsgChkDlg::OnInitDialog()
 	case MB_DEFBUTTON2:
 		pButton[0]->SetButtonStyle(pButton[0]->GetButtonStyle() & ~BS_DEFPUSHBUTTON, FALSE);
 		pButton[1]->SetButtonStyle(pButton[1]->GetButtonStyle() | BS_DEFPUSHBUTTON, FALSE);
+		break;
 	case MB_DEFBUTTON3:
 		pButton[0]->SetButtonStyle(pButton[0]->GetButtonStyle() & ~BS_DEFPUSHBUTTON, FALSE);
 		pButton[2]->SetButtonStyle(pButton[2]->GetButtonStyle() | BS_DEFPUSHBUTTON, FALSE);
