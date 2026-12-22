@@ -4435,7 +4435,7 @@ void CTextRam::ScriptValue(int cmds, class CScriptValue &value, int mode)
 	case 4:					// Document.Screen.Color
 		if ( mode == DOC_MODE_CALL ) {			// Document.Screen.Color(n, r, g, b)
 			if ( value.GetSize() >= 4 && (n = value[0]) >= 0 && n < 256 ) {
-				m_ColTab[n] = RGB((int)value[n][1], (int)value[n][2], (int)value[n][3]);
+				m_ColTab[n] = RGB((int)value[1], (int)value[2], (int)value[3]);
 				if ( n < 16 )
 					m_DefColTab[n] = m_ColTab[n];
 				value = (int)0;
