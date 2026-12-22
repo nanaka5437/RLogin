@@ -323,7 +323,7 @@ void CExtOptPage::OnEditPaste()
 				int n, num = (-1);
 				while ( *s != _T('\0') && *s <= _T(' ') )
 					s++;
-				if ( (num = _tstoi(s)) >= 0 || num <= 511 )			// RLogin SockOpt		1000-1511(0-511)
+				if ( (num = _tstoi(s)) >= 0 && num <= 511 )			// RLogin SockOpt		1000-1511(0-511)
 					num += 1000;
 				else
 					num = (-1);
