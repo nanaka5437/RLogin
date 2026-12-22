@@ -126,13 +126,13 @@ CRLoginDoc::~CRLoginDoc()
 	LogClose();
 
 	if ( m_pBPlus != NULL )
-		delete m_pBPlus;
+		m_pBPlus->Release();
 	if ( m_pZModem != NULL )
-		delete m_pZModem;
+		m_pZModem->Release();
 	if ( m_pKermit != NULL )
-		delete m_pKermit;
+		m_pKermit->Release();
 	if ( m_pFileUpDown != NULL )
-		delete m_pFileUpDown;
+		m_pFileUpDown->Release();
 
 	if ( m_pScript != NULL )
 		delete m_pScript;

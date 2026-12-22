@@ -244,7 +244,7 @@ BOOL CFileUpDown::UuDecode(LPCSTR line)
 			if ( !CheckFileName(CHKFILENAME_SAVE, line) )
 				return FALSE;
 			if ( (m_FileHandle = _tfopen(m_PathName, _T("wb"))) == NULL ) {
-				::ThreadMessageBox(_T("uudecode '%s'\n%s"), m_PathName, CStringLoad(IDE_FILEOPENERROR));
+				ErrorMessage(_T("uudecode '%s'\n%s"), m_PathName, CStringLoad(IDE_FILEOPENERROR));
 				return FALSE;
 			}
 			if ( !m_bRewSize ) {
@@ -269,7 +269,7 @@ BOOL CFileUpDown::UuDecode(LPCSTR line)
 			work.UuDecode(line);
 			if ( work.GetSize() > 0 ) {
 				if ( fwrite(work.GetPtr(), 1, work.GetSize(), m_FileHandle) != work.GetSize() ) {
-					::ThreadMessageBox(_T("uudecode fwrite error '%s'\n"), m_PathName);
+					ErrorMessage(_T("uudecode fwrite error '%s'\n"), m_PathName);
 					return FALSE;
 				}
 			}
@@ -288,7 +288,7 @@ BOOL CFileUpDown::UuDecode(LPCSTR line)
 			work.Base64Decode(line);
 			if ( work.GetSize() > 0 ) {
 				if ( fwrite(work.GetPtr(), 1, work.GetSize(), m_FileHandle) != work.GetSize() ) {
-					::ThreadMessageBox(_T("uudecode fwrite error '%s'\n"), m_PathName);
+					ErrorMessage(_T("uudecode fwrite error '%s'\n"), m_PathName);
 					return FALSE;
 				}
 			}
@@ -308,7 +308,7 @@ BOOL CFileUpDown::Base64Decode(LPCSTR line)
 			if ( !CheckFileName(CHKFILENAME_SAVE, "") )
 				return FALSE;
 			if ( (m_FileHandle = _tfopen(m_PathName, _T("wb"))) == NULL ) {
-				::ThreadMessageBox(_T("base64 '%s'\n%s"), m_PathName, CStringLoad(IDE_FILEOPENERROR));
+				ErrorMessage(_T("base64 '%s'\n%s"), m_PathName, CStringLoad(IDE_FILEOPENERROR));
 				return FALSE;
 			}
 			if ( !m_bRewSize ) {
@@ -319,7 +319,7 @@ BOOL CFileUpDown::Base64Decode(LPCSTR line)
 		}
 
 		if ( fwrite(work.GetPtr(), 1, work.GetSize(), m_FileHandle) != work.GetSize() ) {
-			::ThreadMessageBox(_T("base64 fwrite error '%s'\n"), m_PathName);
+			ErrorMessage(_T("base64 fwrite error '%s'\n"), m_PathName);
 			return FALSE;
 		}
 	}
@@ -343,7 +343,7 @@ BOOL CFileUpDown::IshDecode(LPCSTR line)
 				m_FileHandle = _tfopen(m_PathName, _T("wb"));
 
 			if ( m_FileHandle == NULL ) {
-				::ThreadMessageBox(_T("ish decode '%s'\n%s"), m_PathName, CStringLoad(IDE_FILEOPENERROR));
+				ErrorMessage(_T("ish decode '%s'\n%s"), m_PathName, CStringLoad(IDE_FILEOPENERROR));
 				return FALSE;
 			}
 		}
@@ -364,7 +364,7 @@ BOOL CFileUpDown::IshDecode(LPCSTR line)
 			break;
 		if ( work.GetSize() > 0 ) {
 			if ( fwrite(work.GetPtr(), 1, work.GetSize(), m_FileHandle) != work.GetSize() ) {
-				::ThreadMessageBox(_T("ish fwrite error '%s'\n"), m_PathName);
+				ErrorMessage(_T("ish fwrite error '%s'\n"), m_PathName);
 				return FALSE;
 			}
 		}
@@ -447,7 +447,7 @@ BOOL CFileUpDown::IntelHexDecode(LPCSTR line)
 				if ( !CheckFileName(CHKFILENAME_SAVE, "") )
 					return FALSE;
 				if ( (m_FileHandle = _tfopen(m_PathName, _T("wb"))) == NULL ) {
-					::ThreadMessageBox(_T("intel hex '%s'\n%s"), m_PathName, CStringLoad(IDE_FILEOPENERROR));
+					ErrorMessage(_T("intel hex '%s'\n%s"), m_PathName, CStringLoad(IDE_FILEOPENERROR));
 					return FALSE;
 				}
 				UpDownMessage("intel hex new file");
@@ -459,11 +459,11 @@ BOOL CFileUpDown::IntelHexDecode(LPCSTR line)
 			}
 			m_TranSize = m_TransOffs + (LONGLONG)addr;
 			if ( m_TranSeek != m_TranSize && _fseeki64(m_FileHandle, m_TranSize, SEEK_SET) != 0 ) {
-				::ThreadMessageBox(_T("intel hex fseek error '%s'\n"), m_PathName);
+				ErrorMessage(_T("intel hex fseek error '%s'\n"), m_PathName);
 				return FALSE;
 			}
 			if ( fwrite(work.GetPtr(), 1, len, m_FileHandle) != len ) {
-				::ThreadMessageBox(_T("intel hex fwrite error '%s'\n"), m_PathName);
+				ErrorMessage(_T("intel hex fwrite error '%s'\n"), m_PathName);
 				return FALSE;
 			}
 			m_TranSeek = m_TranSize + len;
@@ -553,7 +553,7 @@ BOOL CFileUpDown::SRecordDecode(LPCSTR line)
 			if ( !CheckFileName(CHKFILENAME_SAVE, "") )
 				return FALSE;
 			if ( (m_FileHandle = _tfopen(m_PathName, _T("wb"))) == NULL ) {
-				::ThreadMessageBox(_T("s-record '%s'\n%s"), m_PathName, CStringLoad(IDE_FILEOPENERROR));
+				ErrorMessage(_T("s-record '%s'\n%s"), m_PathName, CStringLoad(IDE_FILEOPENERROR));
 				return FALSE;
 			}
 			UpDownMessage("s-record new file");
@@ -565,11 +565,11 @@ BOOL CFileUpDown::SRecordDecode(LPCSTR line)
 		}
 
 		if ( m_TranSeek != m_TranSize && _fseeki64(m_FileHandle, m_TranSize, SEEK_SET) != 0 ) {
-			::ThreadMessageBox(_T("s-record fseek error '%s'\n"), m_PathName);
+			ErrorMessage(_T("s-record fseek error '%s'\n"), m_PathName);
 			return FALSE;
 		}
 		if ( fwrite(work.GetPtr(), 1, len, m_FileHandle) != len ) {
-			::ThreadMessageBox(_T("s-record fwrite error '%s'\n"), m_PathName);
+			ErrorMessage(_T("s-record fwrite error '%s'\n"), m_PathName);
 			return FALSE;
 		}
 		m_TranSeek = m_TranSize + len;
@@ -640,7 +640,7 @@ BOOL CFileUpDown::TekHexDecode(CBuffer &line)
 		if ( !CheckFileName(CHKFILENAME_SAVE, "") )
 			return FALSE;
 		if ( (m_FileHandle = _tfopen(m_PathName, _T("wb"))) == NULL ) {
-			::ThreadMessageBox(_T("tek hex '%s'\n%s"), m_PathName, CStringLoad(IDE_FILEOPENERROR));
+			ErrorMessage(_T("tek hex '%s'\n%s"), m_PathName, CStringLoad(IDE_FILEOPENERROR));
 			return FALSE;
 		}
 		m_TranSeek = 0LL;
@@ -653,11 +653,11 @@ BOOL CFileUpDown::TekHexDecode(CBuffer &line)
 	}
 
 	if ( m_TranSeek != m_TranSize && _fseeki64(m_FileHandle, m_TranSize, SEEK_SET) != 0 ) {
-		::ThreadMessageBox(_T("tek hex fseek error '%s'\n"), m_PathName);
+		ErrorMessage(_T("tek hex fseek error '%s'\n"), m_PathName);
 		return FALSE;
 	}
 	if ( fwrite(work.GetPtr(), 1, len, m_FileHandle) != len ) {
-		::ThreadMessageBox(_T("tek hex fwrite error '%s'\n"), m_PathName);
+		ErrorMessage(_T("tek hex fwrite error '%s'\n"), m_PathName);
 		return FALSE;
 	}
 	m_TranSeek = m_TranSize + len;
@@ -760,13 +760,13 @@ void CFileUpDown::DownLoad()
 
 	if ( m_bFileAppend && m_DownMode != DOWNMODE_DECODE && !_tstati64(m_PathName, &st) && (st.st_mode & _S_IFMT) == _S_IFREG ) {
 		if ( (m_FileHandle = _tfopen(m_PathName, _T("r+b"))) == NULL ) {
-			::ThreadMessageBox(_T("DownLoad '%s'\n%s"), m_PathName, CStringLoad(IDE_FILEOPENERROR));
+			ErrorMessage(_T("DownLoad '%s'\n%s"), m_PathName, CStringLoad(IDE_FILEOPENERROR));
 			return;
 		}
 		_fseeki64(m_FileHandle, 0, SEEK_END);
 
 	} else if ( (m_FileHandle = _tfopen(m_PathName, _T("wb"))) == NULL ) {
-		::ThreadMessageBox(_T("DownLoad '%s'\n%s"), m_PathName, CStringLoad(IDE_FILEOPENERROR));
+		ErrorMessage(_T("DownLoad '%s'\n%s"), m_PathName, CStringLoad(IDE_FILEOPENERROR));
 		return;
 	}
 
@@ -821,7 +821,7 @@ void CFileUpDown::DownLoad()
 		switch(m_DownMode) {
 		case DOWNMODE_NONE:
 			if ( fwrite(tmp.GetPtr(), 1, tmp.GetSize(), m_FileHandle) != tmp.GetSize() ) {
-				::ThreadMessageBox(_T("file fwrite error '%s'\n"), m_PathName);
+				ErrorMessage(_T("file fwrite error '%s'\n"), m_PathName);
 				goto ENDOFRET;
 			}
 			break;
@@ -830,7 +830,7 @@ void CFileUpDown::DownLoad()
 			work.Clear();
 			m_IConv.IConvSub(m_DownFrom, m_DownTo, &tmp, &work);
 			if ( fwrite(work.GetPtr(), 1, work.GetSize(), m_FileHandle) != work.GetSize() ) {
-				::ThreadMessageBox(_T("iconv fwrite error '%s'\n"), m_PathName);
+				ErrorMessage(_T("iconv fwrite error '%s'\n"), m_PathName);
 				goto ENDOFRET;
 			}
 			break;
@@ -913,12 +913,12 @@ BOOL CFileUpDown::GetFile(GETPROCLIST *pProc)
 			return EOF;
 
 		if ( _tstati64(m_PathName, &st) || (st.st_mode & _S_IFMT) != _S_IFREG ) {
-			::ThreadMessageBox(_T("Upload '%s'\n%s"), (LPCTSTR)m_PathName, CStringLoad(IDE_FILEOPENERROR));
+			ErrorMessage(_T("Upload '%s'\n%s"), (LPCTSTR)m_PathName, CStringLoad(IDE_FILEOPENERROR));
 			return EOF;
 		}
 
 		if ( (m_FileHandle = _tfopen(m_PathName, _T("rb"))) == NULL ) {
-			::ThreadMessageBox(_T("Upload '%s'\n%s"), (LPCTSTR)m_PathName, CStringLoad(IDE_FILEOPENERROR));
+			ErrorMessage(_T("Upload '%s'\n%s"), (LPCTSTR)m_PathName, CStringLoad(IDE_FILEOPENERROR));
 			return EOF;
 		}
 
@@ -932,7 +932,7 @@ BOOL CFileUpDown::GetFile(GETPROCLIST *pProc)
 			m_FileLen = 4096;
 
 		if ( m_bSizeLimit && m_FileSize > 0xFFFFFFFFLL ) {
-			::ThreadMessageBox(_T("Upload '%s'\n%s"), (LPCTSTR)m_PathName, _T("File Size 4GByte Over"));
+			ErrorMessage(_T("Upload '%s'\n%s"), (LPCTSTR)m_PathName, _T("File Size 4GByte Over"));
 			return EOF;
 		}
 
@@ -976,12 +976,12 @@ BOOL CFileUpDown::GetIshFile(GETPROCLIST *pProc)
 			return EOF;
 
 		if ( _tstati64(m_PathName, &st) || (st.st_mode & _S_IFMT) != _S_IFREG ) {
-			::ThreadMessageBox(_T("ish Upload '%s'\n%s"), m_PathName, CStringLoad(IDE_FILEOPENERROR));
+			ErrorMessage(_T("ish Upload '%s'\n%s"), m_PathName, CStringLoad(IDE_FILEOPENERROR));
 			return EOF;
 		}
 
 		if ( (m_FileHandle = _tfopen(m_PathName, _T("rb"))) == NULL ) {
-			::ThreadMessageBox(_T("ish Upload '%s'\n%s"), m_PathName, CStringLoad(IDE_FILEOPENERROR));
+			ErrorMessage(_T("ish Upload '%s'\n%s"), m_PathName, CStringLoad(IDE_FILEOPENERROR));
 			return EOF;
 		}
 
@@ -992,7 +992,7 @@ BOOL CFileUpDown::GetIshFile(GETPROCLIST *pProc)
 		CheckShortName();
 
 		if ( !m_Ish.EncodeHead(ISH_LEN_JIS7, m_FileHandle, m_FileName, st.st_size, st.st_mtime, m_FileBuffer) ) {
-			::AfxMessageBox(_T("ish file size limit error"), MB_ICONERROR);
+			ErrorMessage(_T("ish file size limit error"));
 			return EOF;
 		}
 

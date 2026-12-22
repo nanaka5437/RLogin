@@ -25,7 +25,7 @@ static char THIS_FILE[]=__FILE__;
 // 構築/消滅
 //////////////////////////////////////////////////////////////////////
 
-CSyncSock::CSyncSock(class CRLoginDoc *pDoc, CWnd *pWnd)
+CSyncSock::CSyncSock(class CRLoginDoc *pDoc, CWnd *pWnd) : m_ReplyEvent(FALSE, TRUE), m_AbortEvent(FALSE, TRUE)
 {
 	m_pDoc = pDoc;
 	m_pMainWnd = pWnd;
@@ -49,12 +49,26 @@ CSyncSock::CSyncSock(class CRLoginDoc *pDoc, CWnd *pWnd)
 	m_ExtFileDlgMode = 0;
 	m_bInitDone = FALSE;
 	m_Param = 0;
+	m_CmdSeq = 0;
+	m_CmdDepth = 0;
+	m_bReqStart = FALSE;
+	m_bDelete = FALSE;
 	m_pLongLong[0] = m_pLongLong[1] = 0LL;
 }
 
 CSyncSock::~CSyncSock()
 {
 	DoAbort(TRUE);
+}
+void CSyncSock::Release()
+{
+	DoAbort(TRUE);
+
+	if ( m_CmdDepth > 0 ) {		// a dialog opened by ThreadCommand is still on the stack
+		m_pDoc = NULL;
+		m_bDelete = TRUE;
+	} else
+		delete this;
 }
 
 //////////////////////////////////////////////////////////////////////
@@ -76,7 +90,7 @@ static UINT ProcThread(LPVOID pParam)
 	}
 
 	pThis->m_ThreadMode = CSyncSock::THREAD_ENDOF;
-	pThis->m_pMainWnd->PostMessage(WM_THREADCMD, THCMD_ENDOF, (LPARAM)pThis);
+	pThis->PostCommand(THCMD_ENDOF);
 
 	return 0;
 }
@@ -101,15 +115,22 @@ LPCSTR CSyncSock::PathNameToFileName(LPCTSTR pathName)
 BOOL CSyncSock::FileDlgProc()
 {
 	LPCTSTR p;
+	int seq = m_CmdSeq;
+	CString path(m_PathName);		// must stay valid while the dialog is open
 
-	if ( (p = _tcsrchr(m_PathName, _T('.'))) == NULL )
+	if ( (p = _tcsrchr(path, _T('.'))) == NULL )
 		p = _T(".");
 
-	CExtFileDialog dlg(((m_Param & CHKFILENAME_OPEN) ? TRUE : FALSE), p + 1, m_PathName,
+	CExtFileDialog dlg(((m_Param & CHKFILENAME_OPEN) ? TRUE : FALSE), p + 1, path,
 		OFN_HIDEREADONLY | OFN_ENABLESIZING | ((m_Param & CHKFILENAME_MULTI) != 0 ? OFN_ALLOWMULTISELECT : 0) | ((m_Param & CHKFILENAME_OPEN) == 0 ? OFN_OVERWRITEPROMPT : 0), 
 		CStringLoad(IDS_FILEDLGALLFILE), m_pMainWnd, 0, (m_ExtFileDlgMode == 0 ? TRUE : FALSE), m_ExtFileDlgMode, this);
 
-	if ( DpiAwareDoModal(dlg, m_ExtFileDlgMode != 0 ? REQDPICONTEXT_SCALED : REQDPICONTEXT_AWAREV2) != IDOK )
+	INT_PTR result = DpiAwareDoModal(dlg, m_ExtFileDlgMode != 0 ? REQDPICONTEXT_SCALED : REQDPICONTEXT_AWAREV2);
+
+	if ( seq != m_CmdSeq )		// aborted while the dialog was open
+		return FALSE;
+
+	if ( result != IDOK )
 		goto FILENOSELECT;
 
 	if ( (m_Param & CHKFILENAME_MULTI) != 0 ) {
@@ -144,14 +165,71 @@ FILENOSELECT:
 
 	return FALSE;
 }
+void CSyncSock::PostCommand(int cmd)
+{
+	m_pMainWnd->PostMessage(WM_THREADCMD, (WPARAM)((m_CmdSeq << 8) | cmd), (LPARAM)this);
+}
+BOOL CSyncSock::SendCommand(int cmd)
+{
+	// Same as SendMessage, but DoAbort can release the thread while a dialog is open
+	HANDLE hEvents[2];
+
+	hEvents[0] = m_AbortEvent.m_hObject;
+	hEvents[1] = m_ReplyEvent.m_hObject;
+
+	m_ReplyEvent.ResetEvent();
+
+	if ( !m_pMainWnd->SendNotifyMessage(WM_THREADCMD, (WPARAM)((m_CmdSeq << 8) | THCMD_REPLY | cmd), (LPARAM)this) )
+		return FALSE;
+
+	return (WaitForMultipleObjects(2, hEvents, FALSE, INFINITE) == (WAIT_OBJECT_0 + 1) ? TRUE : FALSE);
+}
 void CSyncSock::ThreadCommand(int cmd)
 {
+	int seq = (cmd >> 8);
+
+	if ( seq != m_CmdSeq )		// sent before DoAbort
+		return;
+
+	m_CmdDepth++;
+
+	try {
+		CommandProc(cmd & THCMD_MASK);
+	} catch(CException *e) {
+		e->Delete();
+	}
+
+	m_CmdDepth--;
+
+	if ( (cmd & THCMD_REPLY) != 0 && seq == m_CmdSeq )
+		m_ReplyEvent.SetEvent();
+
+	if ( m_bDelete && m_CmdDepth <= 0 )
+		delete this;
+}
+void CSyncSock::WaitThread()
+{
+	// The thread uses this object, never go on while it is running
+	HANDLE hThread = m_pSyncThread->m_hThread;
+	MSG msg;
+
+	while ( MsgWaitForMultipleObjects(1, &hThread, FALSE, INFINITE, QS_SENDMESSAGE) == (WAIT_OBJECT_0 + 1) )
+		PeekMessage(&msg, NULL, 0, 0, PM_NOREMOVE | PM_QS_SENDMESSAGE);
+
+	delete m_pSyncThread;
+	m_pSyncThread = NULL;
+}
+void CSyncSock::CommandProc(int cmd)
+{
+	int seq = m_CmdSeq;
+	BOOL bDoit;
 	CString work;
 
 	ASSERT(m_pMainWnd != NULL && m_pDoc != NULL && m_pDoc->m_pSock != NULL);
 
 	switch(cmd) {
 	case THCMD_START:
+		m_bReqStart = FALSE;
 		if ( m_ThreadMode != THREAD_NONE )
 			break;
 		m_pViewWnd = m_pDoc->GetAciveView();
@@ -160,8 +238,8 @@ void CSyncSock::ThreadCommand(int cmd)
 			break;
 
 		m_pSyncThread->m_bAutoDelete = FALSE; 
-		m_pSyncThread->ResumeThread();
 		m_ThreadMode = THREAD_RUN;
+		m_pSyncThread->ResumeThread();
 
 		m_pDoc->SetSleepReq(SLEEPSTAT_DISABLE);
 		StatusMsg(IDS_FILETRANSMITSTART);
@@ -170,6 +248,7 @@ void CSyncSock::ThreadCommand(int cmd)
 		if ( m_ThreadMode != THREAD_ENDOF )
 			break;
 
+		WaitThread();
 		m_ThreadMode = THREAD_NONE;
 		((CMainFrame *)m_pMainWnd)->DelThreadMsg(this);
 		m_pDoc->m_pSock->SetRecvSyncMode(FALSE);
@@ -223,7 +302,10 @@ void CSyncSock::ThreadCommand(int cmd)
 			// ファイルダイアログ拡張時は、毎回オプションを確認するようにした
 			if ( !m_MultiFile && m_ExtFileDlgMode != 0 ) {
 				m_Param &= ~CHKFILENAME_MULTI;
-				m_ResvDoit = (FileDlgProc() ? TRUE : FALSE);
+				bDoit = FileDlgProc();
+				if ( seq != m_CmdSeq )
+					break;
+				m_ResvDoit = bDoit;
 			} else {
 				m_FileName = PathNameToFileName(m_PathName);
 				m_ResvDoit = TRUE;
@@ -239,12 +321,15 @@ void CSyncSock::ThreadCommand(int cmd)
 				while ( (n = m_PathName.FindOneOf(_T("\\/:"))) >= 0 )
 					m_PathName.Delete(0, n + 1);
 			}
-			m_ResvDoit = (FileDlgProc() ? TRUE : FALSE);
+			bDoit = FileDlgProc();
+			if ( seq != m_CmdSeq )
+				break;
+			m_ResvDoit = bDoit;
 		}
 		break;
 	case THCMD_YESNO:
 		work = m_pDoc->LocalStr(m_Message);
-		if ( ::AfxMessageBox(work, MB_ICONQUESTION | MB_YESNO) == IDYES )
+		if ( ::AfxMessageBox(work, MB_ICONQUESTION | MB_YESNO) == IDYES && seq == m_CmdSeq )
 			m_Param = 'Y';
 		break;
 	case THCMD_XONXOFF:
@@ -258,6 +343,10 @@ void CSyncSock::ThreadCommand(int cmd)
 		break;
 	case TGCMD_MESSAGE:
 		::AfxMessageBox(MbsToTstr(m_Message), MB_ICONINFORMATION);
+		break;
+	case THCMD_ERRORMSG:
+		work = m_ErrorMsg;
+		::ThreadMessageBox(_T("%s"), (LPCTSTR)work);
 		break;
 	}
 }
@@ -277,18 +366,28 @@ void CSyncSock::DoProc(int cmd)
 
 	m_bInitDone = FALSE;
 	m_AbortFlag = FALSE;
+	m_AbortEvent.ResetEvent();
 
 	m_DoCommand = cmd;
 	m_pDoc->m_pSock->SetRecvSyncMode(TRUE);
 
 	((CMainFrame *)m_pMainWnd)->AddThreadMsg(this);
 
-	m_pMainWnd->PostMessage(WM_THREADCMD, THCMD_START, (LPARAM)this);
+	m_bReqStart = TRUE;
+	PostCommand(THCMD_START);
 }
 void CSyncSock::DoAbort(BOOL bClose)
 {
-	if ( m_ThreadMode == THREAD_NONE )
+	if ( m_ThreadMode == THREAD_NONE ) {
+		if ( bClose && m_bReqStart ) {		// THCMD_START is not processed yet
+			m_bReqStart = FALSE;
+			m_CmdSeq = (m_CmdSeq + 1) & 0xFFFF;
+			((CMainFrame *)m_pMainWnd)->DelThreadMsg(this);
+			if ( m_pDoc != NULL && m_pDoc->m_pSock != NULL )
+				m_pDoc->m_pSock->SetRecvSyncMode(FALSE);
+		}
 		return;
+	}
 
 	if ( !bClose ) {
 		m_AbortFlag = TRUE;
@@ -304,9 +403,10 @@ void CSyncSock::DoAbort(BOOL bClose)
 	if ( m_pDoc != NULL && m_pDoc->m_pSock != NULL )
 		m_pDoc->m_pSock->SyncAbort();
 
-	WaitForEvent(m_pSyncThread->m_hThread, _T("CSyncSock Thread"));
-	delete m_pSyncThread;
-	m_pSyncThread = NULL;
+	// release SendCommand, a dialog may be open below on the stack
+	m_AbortEvent.SetEvent();
+	WaitThread();
+	m_CmdSeq = (m_CmdSeq + 1) & 0xFFFF;
 	m_ThreadMode = THREAD_NONE;
 
 	if ( m_pDoc != NULL && m_pDoc->m_pSock != NULL )
@@ -384,7 +484,8 @@ void CSyncSock::Bufferd_Clear()
 
 	if ( m_bInitDone ) {
 		m_RecvBuf.Clear();
-		m_pDoc->m_pSock->SyncRecvClear();
+		if ( m_ThreadMode < THREAD_DOEND )
+			m_pDoc->m_pSock->SyncRecvClear();
 	}
 }
 int CSyncSock::Bufferd_Receive(int sec, int msec)
@@ -458,7 +559,7 @@ void CSyncSock::SetXonXoff(int sw)
 		return;
 
 	m_Param = sw;
-	m_pMainWnd->SendMessage(WM_THREADCMD, THCMD_XONXOFF, (LPARAM)this);
+	SendCommand(THCMD_XONXOFF);
 }
 void CSyncSock::SendEcho(int ch)
 {
@@ -486,7 +587,8 @@ BOOL CSyncSock::CheckFileName(int mode, LPCSTR file, int extmode)
 	m_Param = mode;
 	m_FileName = file;
 	m_ExtFileDlgMode = extmode;
-	m_pMainWnd->SendMessage(WM_THREADCMD, THCMD_CHECKPATH, (LPARAM)this);
+	if ( !SendCommand(THCMD_CHECKPATH) )
+		return FALSE;
 	return (m_FileName.IsEmpty() || m_PathName.IsEmpty() ? FALSE : TRUE);
 }
 int CSyncSock::YesOrNo(LPCSTR msg)
@@ -498,7 +600,8 @@ int CSyncSock::YesOrNo(LPCSTR msg)
 
 	m_Param = 'N';
 	m_Message = msg;
-	m_pMainWnd->SendMessage(WM_THREADCMD, THCMD_YESNO, (LPARAM)this);
+	if ( !SendCommand(THCMD_YESNO) )
+		return 'N';
 	return m_Param;
 }
 void CSyncSock::UpDownOpen(LPCSTR msg)
@@ -509,7 +612,7 @@ void CSyncSock::UpDownOpen(LPCSTR msg)
 		return;
 
 	m_Message = msg;
-	m_pMainWnd->SendMessage(WM_THREADCMD, THCMD_DLGOPEN, (LPARAM)this);
+	SendCommand(THCMD_DLGOPEN);
 }
 void CSyncSock::UpDownClose()
 {
@@ -518,7 +621,7 @@ void CSyncSock::UpDownClose()
 	if ( m_ThreadMode >= THREAD_DOEND )
 		return;
 
-	m_pMainWnd->PostMessage(WM_THREADCMD, THCMD_DLGCLOSE, (LPARAM)this);
+	PostCommand(THCMD_DLGCLOSE);
 }
 void CSyncSock::UpDownMessage(LPCSTR msg)
 {
@@ -528,7 +631,7 @@ void CSyncSock::UpDownMessage(LPCSTR msg)
 		return;
 
 	m_Message = msg;
-	m_pMainWnd->PostMessage(WM_THREADCMD, THCMD_DLGMESSAGE, (LPARAM)this);
+	PostCommand(THCMD_DLGMESSAGE);
 }
 void CSyncSock::UpDownInit(LONGLONG size, LONGLONG rems)
 {
@@ -539,7 +642,7 @@ void CSyncSock::UpDownInit(LONGLONG size, LONGLONG rems)
 
 	m_pLongLong[0] = size;
 	m_pLongLong[1] = rems;
-	m_pMainWnd->SendMessage(WM_THREADCMD, THCMD_DLGRANGE, (LPARAM)this);
+	SendCommand(THCMD_DLGRANGE);
 }
 void CSyncSock::UpDownStat(LONGLONG size)
 {
@@ -560,7 +663,7 @@ void CSyncSock::SendString(LPCWSTR str)
 
 	m_SendBuf.Clear();
 	m_SendBuf.Apend((LPBYTE)str, (int)wcslen(str) * sizeof(WCHAR));
-	m_pMainWnd->SendMessage(WM_THREADCMD, THCMD_SENDSTR, (LPARAM)this);
+	SendCommand(THCMD_SENDSTR);
 }
 void CSyncSock::SendScript(LPCWSTR str)
 {
@@ -571,7 +674,7 @@ void CSyncSock::SendScript(LPCWSTR str)
 
 	m_SendBuf.Clear();
 	m_SendBuf.Apend((LPBYTE)str, (int)wcslen(str) * sizeof(WCHAR));
-	m_pMainWnd->SendMessage(WM_THREADCMD, THCMD_SENDSCRIPT, (LPARAM)this);
+	SendCommand(THCMD_SENDSCRIPT);
 }
 void CSyncSock::Message(LPCSTR msg)
 {
@@ -581,7 +684,22 @@ void CSyncSock::Message(LPCSTR msg)
 		return;
 
 	m_Message = msg;
-	m_pMainWnd->SendMessage(WM_THREADCMD, TGCMD_MESSAGE, (LPARAM)this);
+	SendCommand(TGCMD_MESSAGE);
+}
+void CSyncSock::ErrorMessage(LPCTSTR fmt, ...)
+{
+	va_list arg;
+
+	ASSERT(m_pMainWnd != NULL);
+
+	if ( m_ThreadMode >= THREAD_DOEND )
+		return;
+
+	va_start(arg, fmt);
+	m_ErrorMsg.FormatV(fmt, arg);
+	va_end(arg);
+
+	SendCommand(THCMD_ERRORMSG);
 }
 void CSyncSock::NoWaitMessage(LPCSTR msg)
 {
@@ -591,7 +709,7 @@ void CSyncSock::NoWaitMessage(LPCSTR msg)
 		return;
 
 	m_Message = msg;
-	m_pMainWnd->PostMessage(WM_THREADCMD, TGCMD_MESSAGE, (LPARAM)this);
+	PostCommand(TGCMD_MESSAGE);
 }
 
 //////////////////////////////////////////////////////////////////////

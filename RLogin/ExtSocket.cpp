@@ -352,7 +352,8 @@ void CExtSocket::SyncRecvClear()
 		return;
 
 	for ( ; ; ) {
-		Sleep(SYNCABORTTIMEOUT);
+		if ( WaitForSingleObject(m_pFifoSync->m_AbortEvent, SYNCABORTTIMEOUT) == WAIT_OBJECT_0 )
+			break;		// SyncAbort, the remote may never stop sending
 
 		if ( (n = m_pFifoSync->GetDataSize(FIFO_STDIN)) <= 0 )
 			break;

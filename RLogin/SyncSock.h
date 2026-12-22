@@ -25,6 +25,10 @@
 #define	THCMD_SENDSTR			9
 #define	THCMD_SENDSCRIPT		10
 #define	TGCMD_MESSAGE			11
+#define	THCMD_ERRORMSG			12
+#define	THCMD_MASK				0x7F
+#define	THCMD_REPLY				0x80	// SendCommand is waiting
+										// bit 8-23 m_CmdSeq
 
 #define	CHKFILENAME_SAVE		000
 #define	CHKFILENAME_OPEN		001
@@ -60,7 +64,15 @@ public:
 	CString m_PathName;
 	CStringA m_FileName;
 	CStringA m_Message;
+	CString m_ErrorMsg;
 	DWORD m_Param;
+
+	int m_CmdSeq;				// changed by DoAbort, older commands are ignored
+	int m_CmdDepth;				// ThreadCommand is running (dialogs are modal)
+	BOOL m_bReqStart;
+	BOOL m_bDelete;				// delete at the end of ThreadCommand
+	CEvent m_ReplyEvent;
+	CEvent m_AbortEvent;
 
 	CBuffer m_LogBuffer;
 	LONGLONG m_pLongLong[2];
@@ -94,6 +106,7 @@ public:
 	void SendScript(LPCWSTR str);
 	void Message(LPCSTR msg);
 	void NoWaitMessage(LPCSTR msg);
+	void ErrorMessage(LPCTSTR fmt, ...);
 
 	BOOL m_IsAscii;
 	CString m_HostCode;
@@ -117,7 +130,12 @@ public:
 
 	LPCSTR PathNameToFileName(LPCTSTR pathName);
 	BOOL FileDlgProc();
+	void PostCommand(int cmd);
+	BOOL SendCommand(int cmd);
 	void ThreadCommand(int cmd);
+	void CommandProc(int cmd);
+	void WaitThread();
+	void Release();				// use this instead of delete
 	void DoAbort(BOOL bClose = TRUE);
 	void StatusMsg(int ids);
 
