@@ -2527,17 +2527,23 @@ BOOL CRLoginApp::OnEntryData(COPYDATASTRUCT *pCopyData)
 
 	tmp.Apend((LPBYTE)(pCopyData->lpData), pCopyData->cbData);
 
-	sx = tmp.Get32Bit();
-	sy = tmp.Get32Bit();
+	try {
+		sx = tmp.Get32Bit();
+		sy = tmp.Get32Bit();
 
-	if ( !entry.GetBuffer(tmp) )
+		if ( !entry.GetBuffer(tmp) )
+			return FALSE;
+	} catch(LPCTSTR) {
 		return FALSE;
+	}
 
 	entry.m_DocType = DOCTYPE_ENTRYFILE;
 	m_pServerEntry = &entry;
 
 	pMain->SetActivePoint(CPoint(sx, sy));
 	OnFileNew();
+
+	m_pServerEntry = NULL;
 
 	return FALSE;	// not contine
 }
@@ -2664,8 +2670,10 @@ HWND CRLoginApp::NewProcsMainWnd(CPoint *pPoint, BOOL *pbOpen)
 		param += tmp;
 	}
 
-	if ( !CreateProcess(m_PathName, (LPTSTR)(LPCTSTR)param, NULL, NULL, FALSE, 0, NULL, m_BaseDir, &StatInfo, &ProcInfo) )
+	if ( !CreateProcess(m_PathName, (LPTSTR)(LPCTSTR)param, NULL, NULL, FALSE, 0, NULL, m_BaseDir, &StatInfo, &ProcInfo) ) {
+		CloseHandle(hEvent);
 		return NULL;
+	}
 
 	if ( pbOpen != NULL )
 		*pbOpen = TRUE;
@@ -2912,8 +2920,12 @@ void CRLoginApp::OnSendGroupCast(COPYDATASTRUCT *pCopyData)
 	CBuffer tmp, buf;
 
 	tmp.Apend((LPBYTE)(pCopyData->lpData), pCopyData->cbData);
-	tmp.GetStrT(group);
-	tmp.GetBuf(&buf);
+	try {
+		tmp.GetStrT(group);
+		tmp.GetBuf(&buf);
+	} catch(LPCTSTR) {
+		return;
+	}
 
 	POSITION pos = GetFirstDocTemplatePosition();
 	while ( pos != NULL ) {
