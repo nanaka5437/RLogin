@@ -908,12 +908,12 @@ void CTelnet::SubOptFunc(char *buf, int len)
 				return;
 			break;
 		case TELQUAL_SEND:
-			if ( MyOpt[TELOPT_AUTHENTICATION].status == TELSTS_WANT_OFF )
+			if ( (MyOpt[TELOPT_AUTHENTICATION].flags & TELFLAG_ON) == 0 || MyOpt[TELOPT_AUTHENTICATION].status == TELSTS_WANT_OFF )
 				return;
 			AuthSend(buf + 2, len - 2);
 			break;
 		case TELQUAL_REPLY:
-			if ( MyOpt[TELOPT_AUTHENTICATION].status == TELSTS_WANT_OFF )
+			if ( (MyOpt[TELOPT_AUTHENTICATION].flags & TELFLAG_ON) == 0 || MyOpt[TELOPT_AUTHENTICATION].status == TELSTS_WANT_OFF )
 				return;
 			AuthReply(buf + 2, len - 2);
 			break;
