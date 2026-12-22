@@ -1113,6 +1113,12 @@ CRegExNode *CRegEx::CompileSub(DCHAR endc)
 						break;
 					}
 					n |= 0200;
+				} else if ( ch == L'#' ) {
+					while ( (ch = GetChar()) != L')' ) {
+						if ( ch == EOF )
+							throw _T("RegEx syntax error\n(?#... no end to character \")\"");
+					}
+					break;
 				}
 
 				if ( ch == L':' ) {
@@ -1133,12 +1139,6 @@ CRegExNode *CRegEx::CompileSub(DCHAR endc)
 						UnGetChar(ch);
 					}
 				}
-			} else if ( ch == L'#' ) {
-				while ( (ch = GetChar()) != L')' ) {
-					if ( ch == EOF )
-						throw _T("RegEx syntax error\n(#... no end to character \")\"");
-				}
-				break;
 			} else
 				UnGetChar(ch);
 			//   +<----->+
@@ -1682,6 +1682,10 @@ BOOL CRegEx::MatchChar(DCHAR ch, int idx, CRegExRes *res)
 	wp->m_Work.SetSize(m_Arg);
 	wp->m_Done.SetSize(m_Arg);
 	wp->m_Counter.SetSize(m_Count);
+	wp->m_LoopPos.SetSize(m_Count);
+	wp->m_LoopSame.SetSize(m_Count);
+	for ( i = 0 ; i < m_Count ; i++ )
+		wp->m_LoopPos[i] = wp->m_LoopSame[i] = 0;
 	wp->m_DupDone = FALSE;
 	wp->m_Pos = 0;
 	wp->m_Str.Empty();
@@ -1753,8 +1757,9 @@ BOOL CRegEx::MatchChar(DCHAR ch, int idx, CRegExRes *res)
 				}
 
 				if ( i == 0 ) {
-					wp->m_Done = wp->m_Work;
+					// An empty match is not reported and must not replace a found one
 					if ( wp->m_Work[i].m_SPos < wp->m_Work[i].m_EPos ) {
+						wp->m_Done = wp->m_Work;
 						// 先のワークを優先して後ワークを削除
 						if ( whp == NULL )
 							whp = wp;
@@ -1780,9 +1785,16 @@ BOOL CRegEx::MatchChar(DCHAR ch, int idx, CRegExRes *res)
 				min = np->m_EChar >> 16;
 				max = np->m_EChar & 0xFFFF;
 				Flag &= ~REG_NQFLAG_LOOP;
+				// Repeating an empty match again and again would not end
+				Pos = wp->m_Pos + Que;
+				if ( (int)wp->m_LoopPos[np->m_SChar] != Pos ) {
+					wp->m_LoopPos[np->m_SChar] = Pos;
+					wp->m_LoopSame[np->m_SChar] = 0;
+				}
 				if ( i >= min )
 					AddQue(Que, np->m_Left, wp, Flag);
-				if ( i < max ) {
+				if ( i < min || (i < max && wp->m_LoopSame[np->m_SChar] < REG_LOOP_MAXSAME) ) {
+					wp->m_LoopSame[np->m_SChar]++;
 					wp->m_Loop = i;
 					AddQue(Que, np->m_Right, wp, Flag | (max < REG_MAXREP ? REG_NQFLAG_LOOP : 0));
 				}
@@ -1939,7 +1951,7 @@ BOOL CRegEx::MatchChar(DCHAR ch, int idx, CRegExRes *res)
 		if ( wp->m_Die ) {
 			wp->m_Next = m_WorkFree;
 			m_WorkFree = wp;
-			if ( wp->m_Work[0].m_SPos < wp->m_Work[0].m_EPos && (wop == NULL || wop->m_Seq > wp->m_Seq) )
+			if ( wp->m_Done[0].m_SPos < wp->m_Done[0].m_EPos && (wop == NULL || wop->m_Seq > wp->m_Seq) )
 				wop = wp;
 		} else {
 			wp->m_Next = wtp;
