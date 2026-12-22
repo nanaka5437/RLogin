@@ -230,6 +230,7 @@ void CTextRam::TekDraw(CDC *pDC, CRect &frame, BOOL bOnView)
 		case 0:	// Line
 			if ( np != tp->st ) {
 				np = tp->st;
+				pDC->SelectObject(pOldPen);
 				pen.DeleteObject();
 				if ( TekPenTypeTab[np % 8] == PS_USERSTYLE ) {
 					LogBrush.lbColor = TekColorTab[(np / 8) % 16];
@@ -249,14 +250,16 @@ void CTextRam::TekDraw(CDC *pDC, CRect &frame, BOOL bOnView)
 			if ( (nf & 7) != (tp->st & 7) || na != tp->ex ) {
 				nf = tp->st;
 				na = tp->ex;
+				pDC->SelectObject(pOldFont);
 				font.DeleteObject();
 				font.CreateFont(0 - TekFonts[nf & 7][1] * mv / dv, 0, na * 10, 0, FW_DONTCARE, 0, 0, 0, DEFAULT_CHARSET, OUT_CHARACTER_PRECIS, CLIP_CHARACTER_PRECIS, DEFAULT_QUALITY, FIXED_PITCH | FF_MODERN, _T(""));
 				pDC->SelectObject(&font);
 			}
 			pDC->SetTextColor(TekColorTab[(tp->st >> 3) & 0x0F]);
+			tmp.Empty();
 			if ( (tp->ch & 0xFFFF0000) != 0 )
-				tmp = (WCHAR)(tp->ch >> 16);
-			tmp = (WCHAR)(tp->ch & 0xFFFF);
+				tmp += (WCHAR)(tp->ch >> 16);
+			tmp += (WCHAR)(tp->ch & 0xFFFF);
 			::ExtTextOutW(pDC->m_hDC,
 				frame.left   + tp->sx * mv / dv + ox,
 				frame.bottom - tp->sy * mv / dv - oy,
