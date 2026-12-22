@@ -1208,8 +1208,15 @@ BOOL CExtSocket::ProxyCheck()
 {
 	ASSERT(m_pFifoProxy != NULL);
 
-	if ( m_ProxyStatus != PRST_NONE && ProxyFunc() )
-		return TRUE;
+	try {
+		if ( m_ProxyStatus != PRST_NONE && ProxyFunc() )
+			return TRUE;
+
+	} catch(LPCTSTR) {		// CBuffer::Get...
+		m_pDocument->m_ErrorPrompt = _T("Proxy protocol error");
+		m_ProxyLastError = WSAECONNREFUSED;
+		m_ProxyStatus = PRST_NONE;
+	}
 
 	if ( m_ProxyLastError == 0 )
 		m_pFifoProxy->SendFdEvents(FIFO_EXTOUT, FD_CONNECT, NULL);
