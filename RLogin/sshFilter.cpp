@@ -544,10 +544,11 @@ void CFifoAgent::ReceiveBuffer(CBuffer *bp)
 {
 	int rc = SSH_AGENT_FAILURE;
 	CBuffer tmp;
-	int type = bp->Get8Bit();
 	CStringA mbs;
 
 	try {
+		int type = bp->Get8Bit();
+
 		switch(type) {
 		case SSH_AGENTC_REQUEST_IDENTITIES:
 			{
