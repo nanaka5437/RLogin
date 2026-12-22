@@ -2669,7 +2669,7 @@ BOOL CMainFrame::SetClipboardText(LPCTSTR str, LPCSTR rtf)
 	}
 
 	_tcscpy(pData, str);
-	GlobalUnlock(pData);
+	GlobalUnlock(hData);
 
 	// クリップボードチェインのチェックの為の処理
 	m_bClipEnable = FALSE;
@@ -2711,7 +2711,7 @@ BOOL CMainFrame::SetClipboardText(LPCTSTR str, LPCSTR rtf)
 		}
 
 		strcpy((LPSTR)pData, rtf);
-		GlobalUnlock(pData);
+		GlobalUnlock(hData);
 
 		if ( SetClipboardData(RegisterClipboardFormat(CF_RTF), hData) == NULL ) {
 			pMsg = _T("Clipboard Set Data Error");
