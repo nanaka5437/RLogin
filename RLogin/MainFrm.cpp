@@ -1886,6 +1886,14 @@ void CMainFrame::SetMidiData(int nInit, int nPlay, LPCSTR mml)
 
 	m_pMidiData->LoadMML(mml, nInit);
 
+	// show the bar check outside of the text processing
+	if ( !m_pMidiData->m_BarText.IsEmpty() ) {
+		CString *pStr = new CString(m_pMidiData->m_BarText);
+		m_pMidiData->m_BarText.Empty();
+		if ( !PostMessage(WM_SPEAKMSG, 2, (LPARAM)pStr) )
+			delete pStr;
+	}
+
 	switch(nPlay) {
 	case 0:
 		m_pMidiData->Play();
@@ -4644,6 +4652,18 @@ LRESULT CMainFrame::OnSpeakMsg(WPARAM wParam, LPARAM lParam)
 		CString *pStr = (CString *)lParam;
 		Speak(*pStr);
 		delete pStr;
+		return TRUE;
+
+	} else if ( wParam == 2 ) {	// from SetMidiData
+		static BOOL bShow = FALSE;
+		CString *pStr = (CString *)lParam;
+		CString str(*pStr);
+		delete pStr;
+		if ( !bShow ) {
+			bShow = TRUE;
+			::AfxMessageBox(str);
+			bShow = FALSE;
+		}
 		return TRUE;
 	}
 
