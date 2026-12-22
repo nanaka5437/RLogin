@@ -1533,6 +1533,9 @@ BOOL CRegEx::ConvertStr(LPCTSTR str, LPCTSTR pat, CString &buf)
 		do {
 			if ( res.m_Status != REG_MATCH && res.m_Status != REG_MATCHOVER )
 				break;
+			// A match has to go on behind the last one
+			if ( (int)res.m_Idx[res[0].m_SPos] < a )
+				continue;
 			while ( a < (int)res.m_Idx[res[0].m_SPos] )
 				wrk += tmp[a++];
 			ConvertRes(TstrToUni(pat), wstr, &res);
@@ -1862,6 +1865,8 @@ BOOL CRegEx::MatchChar(DCHAR ch, int idx, CRegExRes *res)
 			case RGE_NEGMAP:
 				if ( Que > 0 )
 					AddQue(2, np, wp, Flag);
+				else if ( IsRegSpChar(ch) )		// top or end of the string, not a character
+					break;
 				else if ( ch < np->m_SChar || ch > np->m_EChar || (np->m_Map[(ch - np->m_SChar) / REG_MAPBITS] & (1 << ((ch - np->m_SChar) % REG_MAPBITS))) == 0 )
 					AddQue(1, np->m_Left, wp, Flag);
 				else if ( (Flag & REG_NQFLAG_NOCASE) != 0 && (sch = RevLowerUpeer(ch)) != 0 ) {
@@ -1893,6 +1898,8 @@ BOOL CRegEx::MatchChar(DCHAR ch, int idx, CRegExRes *res)
 			case RGE_NEGCHAR:
 				if ( Que > 0 )
 					AddQue(2, np, wp, Flag);
+				else if ( IsRegSpChar(ch) )
+					break;
 				else {
 					for ( ip = np ; ip != NULL ; ip = ip->m_Right ) {
 						if ( ch >= ip->m_SChar && ch <= ip->m_EChar )
