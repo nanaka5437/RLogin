@@ -2631,6 +2631,8 @@ int	ssh_crc32(LPBYTE buf, int len)
 
 int dh_pub_is_valid(DH *dh, const BIGNUM *dh_pub)
 {
+	if ( dh == NULL || dh_pub == NULL )
+		return 0;
 	int n;
 	int bits_len = BN_num_bits(dh_pub);
 	int bits_set = 0;
