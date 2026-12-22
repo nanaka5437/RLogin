@@ -716,6 +716,9 @@ BOOL CMidiData::SetSmfData(BYTE *pData, int len)
 	if ( n > 1 )
 		return FALSE;
 
+	if ( pData[12] == 0 && pData[13] == 0 )
+		return FALSE;
+
 	nTrack   = (pData[10] << 8) + pData[11];
 	m_DivVal = (pData[12] << 8) + pData[13];
 
@@ -744,7 +747,7 @@ BOOL CMidiData::SetSmfData(BYTE *pData, int len)
 		total = 0;
 		s = 0x80;
 		while ( !IsEmpty() ) {
-			if ( (delta = GetDelta()) < 0 )
+			if ( (int)(delta = GetDelta()) < 0 )
 				break;
 			total += delta;
 
@@ -767,7 +770,7 @@ BOOL CMidiData::SetSmfData(BYTE *pData, int len)
 					break;
 
 				if ( c == 0xFF51 ) {	// Tempo Cheng
-					if ( d >= 3 )
+					if ( d >= 3 && (p[0] != 0 || p[1] != 0 || p[2] != 0) )
 						AddNode(total, 0, c, (p[0] << 16) | (p[1] << 8) | p[2]);
 				} else
 					AddNode(total, n, c, d, p);
@@ -2501,7 +2504,7 @@ void CMidiData::SaveNote(CFile *pFile, CMMLData *pData)
 			fmt.Format("s%d", n);
 			mbs += fmt;
 		}
-		mbs = "x$f0";
+		mbs += "x$f0";
 		for ( n = 0 ; n < pData->m_Note ; n++ ) {
 			fmt.Format(",$%02x", pData->m_pData[n]);
 			mbs += fmt;
@@ -2517,7 +2520,7 @@ int CMidiData::SaveStepPos(CNode *pNode, int stepPos, int ch)
 	int div;
 	CMMLData *pData;
 
-	div = m_DivVal / 8;		// 4•ª‰¹•„ / 8 = 32•ª‰¹•„
+	div = (m_DivVal >= 8 ? (m_DivVal / 8) : 1);		// 4•ª‰¹•„ / 8 = 32•ª‰¹•„
 	n = (pNode->m_Pos / div) * div;
 
 	if ( m_NowTrack != ch || stepPos > n || (n - stepPos) > ((int)m_DivVal * 4 * 2) ) {
