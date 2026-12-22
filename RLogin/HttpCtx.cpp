@@ -142,7 +142,7 @@ void CHttp2Ctx::GetDynamicField(int index, CStringA &name, CStringA &value)
 {
 	if ( index < 0 || index >= m_DyamicField.GetSize() )
 		return;
-	CDynamicField *pField = (CDynamicField *)m_DyamicField[index];
+	CDynamicField *pField = (CDynamicField *)m_DyamicField[m_DyamicField.GetSize() - 1 - index];
 	name = pField->m_Name;
 	value = pField->m_Value;
 }
