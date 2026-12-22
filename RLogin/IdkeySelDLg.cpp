@@ -498,7 +498,7 @@ void CIdkeySelDLg::OnIdkeyDel()
 	ResetDataUid();
 
 	for ( int n = 0 ; n < (int)UidTab.GetSize() ; n++ ) {
-		for ( int i = 0 ; n < (int)m_Data.GetSize() ; i++ ) {
+		for ( int i = 0 ; i < (int)m_Data.GetSize() ; i++ ) {
 			if ( UidTab[n] == m_Data[i] ) {
 				m_pIdKeyTab->RemoveUid(m_Data[i]);
 				m_Data.RemoveAt(i);
@@ -839,7 +839,7 @@ void CIdkeySelDLg::OnEditCheck()
 		m_Data.Add(tab.GetAt(apend[n]).m_Uid);
 	}
 
-	for ( n = 0 ; n < remove.GetSize() ; n++ ) {
+	for ( n = (int)remove.GetSize() - 1 ; n >= 0 ; n-- ) {
 		for ( i = 0 ; i < m_Data.GetSize() ; i++ ) {
 			if ( m_Data[i] == m_pIdKeyTab->GetAt(remove[n]).m_Uid ) {
 				m_Data.RemoveAt(i);
