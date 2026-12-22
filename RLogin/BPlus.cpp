@@ -372,7 +372,7 @@ int	CBPlus::Read_Packet(int Lead_in_Seen, int From_Send_Packet)
     }
 
     NAK_Sent = FALSE;
-    memset(R_buffer,0,Buffer_Size);
+    memset(R_buffer,0,Max_Buf_Size);
     next_seq = (Seq_Num +  1) % 10;
     errors = 0;
     i = 0;
@@ -866,7 +866,7 @@ void CBPlus::Do_Transport_Parameters()
 		Our_DR = His_DR < Def_DR ? His_DR:Def_DR;
 		Our_UR = His_UR < Def_UR ? His_UR:Def_UR;
 		Our_FI = His_FI < Def_FI ? His_FI:Def_FI;
-		if (Our_BS == 0)
+		if (Our_BS <= 0)
 		    Our_BS = 4;    /* Default */
 
 		Mx_Bf_Sz = Buffer_Size = Our_BS * 128;
