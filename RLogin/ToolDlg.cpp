@@ -76,8 +76,8 @@ int CToolDlg::GetImageIndex(UINT nId, BOOL bUpdate)
 		if ( m_ImageId[idx] == nId ) {
 			if ( !bUpdate )
 				return idx;
-			m_ImageId.RemoveAt(idx);
-			m_ImageList.Remove(idx);
+			// keep the numbers of the other images
+			m_ImageId[idx] = (WORD)(-1);
 			break;
 		}
 	}
@@ -242,6 +242,8 @@ void CToolDlg::UpdateImage(WORD nId)
 	int n;
 	LVITEM item;
 	int idx = GetImageIndex(nId, TRUE);
+
+	ZeroMemory(&item, sizeof(item));
 
 	for ( n = 0 ; n < m_ToolList.GetItemCount() ; n++ ) {
 		item.mask = LVIF_IMAGE | LVIF_PARAM;
@@ -443,14 +445,18 @@ void CToolDlg::OnTvnBegindragMenuTree(NMHDR *pNMHDR, LRESULT *pResult)
 				for ( item = m_ToolList.GetTopIndex() ; item < m_ToolList.GetItemCount() ; item++ ) {
 					if ( !m_ToolList.GetItemRect(item, rect, LVIR_LABEL) )
 						break;
-					if ( rect.PtInRect(point) ) {
-						InsertList(item, (WORD)(pNMTreeView->itemNew.lParam));
-						m_ToolList.SetSelectionMark(item);
-						m_ToolList.SetItemState(item, LVIS_FOCUSED | LVIS_SELECTED, LVIS_FOCUSED | LVIS_SELECTED);
-						m_ToolList.EnsureVisible(item, 0);
-						m_ToolList.SetFocus();
-					}
+					if ( rect.PtInRect(point) )
+						break;
 				}
+
+				if ( item < 0 || item > m_ToolList.GetItemCount() )
+					item = m_ToolList.GetItemCount();
+
+				InsertList(item, (WORD)(pNMTreeView->itemNew.lParam));
+				m_ToolList.SetSelectionMark(item);
+				m_ToolList.SetItemState(item, LVIS_FOCUSED | LVIS_SELECTED, LVIS_FOCUSED | LVIS_SELECTED);
+				m_ToolList.EnsureVisible(item, 0);
+				m_ToolList.SetFocus();
 			}
 		}
 	}
@@ -473,7 +479,7 @@ void CToolDlg::OnEditNew()
 		return;
 
 	if ( (pos = m_ToolList.GetSelectionMark()) < 0 )
-		return;
+		pos = m_ToolList.GetItemCount();
 
 	InsertList(pos, id);
 	m_ToolList.SetSelectionMark(pos);
