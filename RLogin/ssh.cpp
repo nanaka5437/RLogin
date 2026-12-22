@@ -1246,6 +1246,13 @@ int Cssh::SMsgPublicKey(CBuffer *bp)
 	host_key_n = bp->GetBIGNUM(NULL);
 	RSA_set0_key(host_key, host_key_n, host_key_e, NULL);
 
+	if ( server_key_e == NULL || server_key_n == NULL || host_key_e == NULL || host_key_n == NULL )
+		throw _T("SMsgPublicKey key error");
+
+	// nbuf[2048]
+	if ( BN_num_bytes(server_key_n) > 2048 || BN_num_bytes(host_key_n) > 2048 )
+		throw _T("SMsgPublicKey key size error");
+
 	m_HostKey.Create(IDKEY_RSA1);
 	m_host_key_e = BN_dup(host_key_e);
 	m_host_key_n = BN_dup(host_key_n);
@@ -1549,7 +1556,8 @@ void Cssh::ReceivePacket(CBuffer *bp)
 		case SSH_SMSG_STDERR_DATA:
 		case SSH_SMSG_STDOUT_DATA:
 			n = bp->Get32Bit();
-			SendTextMsg((LPCSTR)(bp->GetPtr()), n);
+			if ( n > 0 && n <= bp->GetSize() )
+				SendTextMsg((LPCSTR)(bp->GetPtr()), n);
 			break;
 
 		default:
