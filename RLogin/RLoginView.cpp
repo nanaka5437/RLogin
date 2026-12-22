@@ -344,7 +344,7 @@ CRLoginView::CRLoginView()
 
 	m_CellCols = m_CellLines = 0;
 	m_pCellSize = NULL;
-	m_pSelectGrapWnd = NULL;
+	m_SelectGrapIndex = (-1);
 
 	m_CaretFlag = 0;
 	m_CaretX = m_CaretY = 0;
@@ -2794,10 +2794,10 @@ void CRLoginView::PopUpMenu(CPoint point)
 	CalcGrapPoint(point, &x, &y);
 	vp = pDoc->m_TextRam.GETVRAM(x, y);
 
-	if ( IS_IMAGE(vp->m_Vram.mode) )
-		m_pSelectGrapWnd = pDoc->m_TextRam.GetGrapWnd(vp->m_Vram.pack.image.id);
+	if ( IS_IMAGE(vp->m_Vram.mode) && pDoc->m_TextRam.GetGrapWnd(vp->m_Vram.pack.image.id) != NULL )
+		m_SelectGrapIndex = vp->m_Vram.pack.image.id;
 	else
-		m_pSelectGrapWnd = NULL;
+		m_SelectGrapIndex = (-1);
 
 	if ( (pMenu = GetMainWnd()->GetMenu()) == NULL ) {
 		if ( !DefMenu.LoadMenu(IDR_RLOGINTYPE) )
@@ -2811,7 +2811,9 @@ void CRLoginView::PopUpMenu(CPoint point)
 	if ( (pMenu = CMenuLoad::GetItemSubMenu(ID_EDIT_COPY, pMenu)) == NULL )
 		return;
 
-	if ( m_pSelectGrapWnd != NULL ) {
+	BOOL bImage = (m_SelectGrapIndex != (-1));
+
+	if ( bImage ) {
 		pMenu->InsertMenu(4, MF_BYPOSITION | MF_SEPARATOR);
 		pMenu->InsertMenu(5, MF_BYPOSITION, IDM_IMAGEGRAPCOPY, CStringLoad(IDM_IMAGEGRAPCOPY));
 		pMenu->InsertMenu(6, MF_BYPOSITION, IDM_IMAGEGRAPSAVE, CStringLoad(IDM_IMAGEGRAPSAVE));
@@ -2830,7 +2832,7 @@ void CRLoginView::PopUpMenu(CPoint point)
 	ClientToScreen(&point);
 	((CMainFrame *)::AfxGetMainWnd())->TrackPopupMenuIdle(pMenu, TPM_LEFTALIGN | TPM_LEFTBUTTON | TPM_RIGHTBUTTON, point.x, point.y, this);
 
-	if ( m_pSelectGrapWnd != NULL ) {
+	if ( bImage ) {
 		pMenu->DeleteMenu(7, MF_BYPOSITION);
 		pMenu->DeleteMenu(6, MF_BYPOSITION);
 		pMenu->DeleteMenu(5, MF_BYPOSITION);
@@ -3883,11 +3885,19 @@ void CRLoginView::OnEditCopyAll()
 }
 
 
+class CGrapWnd *CRLoginView::GetSelectGrapWnd()
+{
+	if ( m_SelectGrapIndex == (-1) )
+		return NULL;
+
+	return GetDocument()->m_TextRam.GetGrapWnd(m_SelectGrapIndex);
+}
 void CRLoginView::OnImageGrapCopy()
 {
 	HANDLE hBitmap;
+	CGrapWnd *pGrapWnd = GetSelectGrapWnd();
 
-	if ( m_pSelectGrapWnd == NULL || (hBitmap = m_pSelectGrapWnd->GetBitmapHandle()) == NULL )
+	if ( pGrapWnd == NULL || (hBitmap = pGrapWnd->GetBitmapHandle()) == NULL )
 		return;
 
 	if ( OpenClipboard() ) {
@@ -3903,21 +3913,27 @@ void CRLoginView::OnImageGrapCopy()
 }
 void CRLoginView::OnImageGrapSave()
 {
-	if ( m_pSelectGrapWnd == NULL || m_pSelectGrapWnd->m_pActMap == NULL )
+	CGrapWnd *pGrapWnd = GetSelectGrapWnd();
+
+	if ( pGrapWnd == NULL || pGrapWnd->m_pActMap == NULL )
 		return;
 
-	m_pSelectGrapWnd->SaveBitmap(1);
+	pGrapWnd->SaveBitmap(1);
 }
 void CRLoginView::OnImageGrapHistogram()
 {
-	if ( m_pSelectGrapWnd == NULL || m_pSelectGrapWnd->m_pActMap == NULL )
+	CGrapWnd *pGrapWnd = GetSelectGrapWnd();
+
+	if ( pGrapWnd == NULL || pGrapWnd->m_pActMap == NULL )
 		return;
 
-	m_pSelectGrapWnd->PostMessage(WM_COMMAND, IDM_HISTOGRAM);
+	pGrapWnd->PostMessage(WM_COMMAND, IDM_HISTOGRAM);
 }
 void CRLoginView::OnUpdateHistogram(CCmdUI* pCmdUI)
 {
-	pCmdUI->Enable(m_pSelectGrapWnd != NULL && m_pSelectGrapWnd->m_pActMap != NULL && m_pSelectGrapWnd->m_pHistogram == NULL ? TRUE : FALSE);
+	CGrapWnd *pGrapWnd = GetSelectGrapWnd();
+
+	pCmdUI->Enable(pGrapWnd != NULL && pGrapWnd->m_pActMap != NULL && pGrapWnd->m_pHistogram == NULL ? TRUE : FALSE);
 }
 
 BOOL CRLoginView::PreTranslateMessage(MSG* pMsg)

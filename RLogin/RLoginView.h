@@ -123,7 +123,8 @@ public:
 	class CGhostWnd *m_pGhost;
 	class CMsgWnd m_MsgWnd;
 	class CBtnWnd m_BtnWnd;
-	class CGrapWnd *m_pSelectGrapWnd;
+	int m_SelectGrapIndex;		// (-1) == none
+	class CGrapWnd *GetSelectGrapWnd();
 
 	BOOL m_SleepView;
 	int m_SleepCount;
