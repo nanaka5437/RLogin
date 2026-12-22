@@ -2149,6 +2149,7 @@ BOOL CFifoSocket::AddInfoOpen()
 
 #define	CLOSEFLAG_READ		001
 #define	CLOSEFLAG_WRITE		002
+#define	CLOSEFLAG_RECVEND	004			// FIFO_STDOUT is end of data
 #define	CLOSEFLAG_EVENT		010
 
 BOOL CFifoSocket::SocketLoop()
@@ -2191,13 +2192,22 @@ BOOL CFifoSocket::SocketLoop()
 
 		m_hWaitEvents.RemoveAll();
 
+		// Closed by the peer, but the received data may still be left in the socket
+		if ( (nCloseFlag & (CLOSEFLAG_READ | CLOSEFLAG_RECVEND)) == CLOSEFLAG_READ ) {
+			CFifoBuffer *pFifo = GetFifo(FIFO_STDOUT);
+			if ( pFifo == NULL || pFifo->m_bEndOf )
+				nCloseFlag |= CLOSEFLAG_RECVEND;
+			if ( pFifo != NULL )
+				RelFifo(pFifo);
+		}
+
 		n = 0;
 		if ( RecvTimeOut != 0 )
 			n |= 02;	// 1 << FIFO_STDOUT
 		if ( SendTimeOut != 0 )
 			n |= 01;	// 1 << FIFO_STDIN
 
-		if ( ReadWriteEvent(n) <= 0 && (nCloseFlag & CLOSEFLAG_READ) != 0 )
+		if ( ReadWriteEvent(n) <= 0 && (nCloseFlag & CLOSEFLAG_RECVEND) != 0 )
 			break;
 
 		if ( (nCloseFlag & CLOSEFLAG_EVENT) == 0 ) {
@@ -2221,7 +2231,7 @@ BOOL CFifoSocket::SocketLoop()
 				TimeOut = RecvTimeOut;
 		} else if ( SendTimeOut != 0 ) {
 			TimeOut = SendTimeOut;
-		} else if ( (nCloseFlag & (CLOSEFLAG_READ | CLOSEFLAG_READ)) != 0 ) {
+		} else if ( (nCloseFlag & CLOSEFLAG_RECVEND) != 0 ) {
 			TimeOut = 3 * CLOCKS_PER_SEC;
 		} else if ( m_TimeOut > 0 ) {
 			now = clock();
@@ -2272,7 +2282,7 @@ BOOL CFifoSocket::SocketLoop()
 				if ( NetworkEvents.lNetworkEvents != 0 )
 					goto SOCKETEVENT;
 
-			} else if ( (nCloseFlag & (CLOSEFLAG_READ | CLOSEFLAG_READ)) != 0 ) {
+			} else if ( (nCloseFlag & CLOSEFLAG_RECVEND) != 0 ) {
 				m_nLastError = 0;
 				return FALSE;
 			}
@@ -2325,8 +2335,11 @@ BOOL CFifoSocket::SocketLoop()
 					return FALSE;
 				} else {
 					Read(FIFO_STDIN, NULL, 0);				// Endof Set
-					if ( (NetworkEvents.lNetworkEvents & FD_READ) == 0 )
-						Write(FIFO_STDOUT, NULL, 0);		// Endof Set
+					if ( (NetworkEvents.lNetworkEvents & FD_READ) == 0 ) {
+						// Read the rest, FIFO_STDOUT is Endof Set when recv returns no data
+						NetworkEvents.lNetworkEvents |= FD_READ;
+						NetworkEvents.iErrorCode[FD_READ_BIT] = 0;
+					}
 					nCloseFlag |= (CLOSEFLAG_WRITE | CLOSEFLAG_READ);
 				}
 			}
