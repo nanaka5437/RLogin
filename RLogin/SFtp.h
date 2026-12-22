@@ -230,6 +230,7 @@ public:
 	DWORD m_LastError;
 	enum _FolStat { FOL_INIT, FOL_DONE, FOL_HAVEDATA, FOL_OVERLAP, FOL_OVERWAIT, FOL_OVERFLOW } m_Stat;
 	CList<class CCmdQue *, class CCmdQue *> m_ReadQue;
+	volatile BOOL m_bEndThread;
 
 	BOOL IsBuzy(class CSFtp *pWnd = NULL);
 	void DonePostMsg(UINT Msg, WPARAM wParam = 0, LPARAM lParam = 0);
@@ -333,6 +334,7 @@ public:
 	void SetReqError(CCmdQue *pQue, int err);
 	void EndOwnerQue(CCmdQue *pQue, int req);
 	void SendEndReq(CCmdQue *pQue);
+	void CloseQueFiles();
 
 	void SendBuffer(CBuffer *bp);
 	int ReceiveBuffer(CBuffer *bp);
