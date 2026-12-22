@@ -737,16 +737,16 @@ void Cssh::OnRecvSocket(void* lpBuf, int nBufLen, int nFlags)
 				m_InPackLen = bp->Get32Bit();
 				m_InPackPad = bp->Get8Bit();
 				bp->ConsumeEnd(m_InPackPad);
-				cmp.Clear();
-				m_DecCmp.UnCompress(bp->GetPtr(), bp->GetSize(), &cmp);
-				bp = &cmp;
 				if ( m_DecMac.GetBlockSize() > 0 ) {
-					if ( memcmp(tmp.GetPtr(), m_Incom.GetPtr(), m_DecMac.GetBlockSize()) != 0 ) {
+					if ( CRYPTO_memcmp(tmp.GetPtr(), m_Incom.GetPtr(), m_DecMac.GetBlockSize()) != 0 ) {
 						SendDisconnect2(1, "MAC Error");
 						throw _T("ssh2 mac miss match error");
 					}
 					m_Incom.Consume(m_DecMac.GetBlockSize());
 				}
+				cmp.Clear();
+				m_DecCmp.UnCompress(bp->GetPtr(), bp->GetSize(), &cmp);
+				bp = &cmp;
 				m_RecvPackSeq += 1;
 				m_RecvPackLen += bp->GetSize();
 				ReceivePacket2(bp);
@@ -817,7 +817,7 @@ void Cssh::OnRecvSocket(void* lpBuf, int nBufLen, int nFlags)
 				m_DecMac.Compute(m_RecvPackSeq, m_Incom.GetPtr(), 4 + m_InPackLen, &tmp);
 				m_Incom.Consume(4 + m_InPackLen);
 				if ( m_DecMac.GetBlockSize() > 0 ) {
-					if ( memcmp(tmp.GetPtr(), m_Incom.GetPtr(), m_DecMac.GetBlockSize()) != 0 ) {
+					if ( CRYPTO_memcmp(tmp.GetPtr(), m_Incom.GetPtr(), m_DecMac.GetBlockSize()) != 0 ) {
 						SendDisconnect2(1, "MAC Error");
 						throw _T("ssh2 etm mac miss match error");
 					}
