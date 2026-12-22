@@ -112,6 +112,7 @@ public:
 	class CRLoginDoc *m_pDocument;
 	int m_ModFlag;
 	BOOL m_bModified;
+	BOOL m_bApplied;
 	CString m_Title;
 	CMsgWnd m_MsgWnd;
 	BOOL m_bOptFixed;
