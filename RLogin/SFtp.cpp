@@ -90,7 +90,7 @@ void CFileNode::DecodeAttr(CBuffer *bp)
 
 	if ( m_flags & SSH2_FILEXFER_ATTR_EXTENDED ) {
 		max = bp->Get32Bit();
-		for ( n = 0 ; n < max ; n++ ) {
+		for ( n = 0 ; n < max && bp->GetSize() >= 8 ; n++ ) {
 			bp->GetBuf(&tmp);		// type
 			bp->GetBuf(&tmp);		// data
 		}
@@ -1595,7 +1595,7 @@ int CSFtp::RemoteReadDirRes(int type, CBuffer *bp, class CCmdQue *pQue)
 		cwd = _T("");
 
 	max = bp->Get32Bit();
-	for ( n = 0 ; n < max ; n++ ) {
+	for ( n = 0 ; n < max && bp->GetSize() >= 12 ; n++ ) {
 		bp->GetStr(tmp);
 		KanjiConvToLocal(tmp, node.m_file);
 		bp->GetStr(tmp);	// dummy strring read
