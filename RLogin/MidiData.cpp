@@ -600,7 +600,9 @@ CMidiData::CMidiData(CWnd *pWnd)
 	m_pMainWnd = (CMainFrame *)pWnd;
 	m_StopCount = 0;
 	m_bLoad = FALSE;
+	m_BarCount = 0;
 
+	ZeroMemory(m_mmlRest, sizeof(m_mmlRest));
 	ZeroMemory(m_mmlPos, sizeof(m_mmlPos));
 	ZeroMemory(m_mmlBase, sizeof(m_mmlBase));
 	memset(m_mmlPitch, 2, sizeof(m_mmlPitch));
@@ -2207,11 +2209,15 @@ void CMidiData::UpdateData(CMMLData *pData)
 		//	::AfxMessageBox(str);
 		//}
 		for ( int ch = 0 ; ch < 16 ; ch++ ) {
-			if ( (m_mmlPos[ch] % pData->m_Note) != 0 ) {
+			int rest = m_mmlPos[ch] % pData->m_Note;
+			if ( rest == m_mmlRest[ch] )
+				continue;			// still the same offset
+			m_mmlRest[ch] = rest;
+			if ( rest != 0 && ++m_BarCount <= MML_BARLINEMAX ) {
 				CString str;
 				str.Format(_T("#%d %d ? %d\r\n"), ch + 1, 
-					m_mmlPos[ch] / pData->m_Note + 1, m_mmlPos[ch] % pData->m_Note);
-				::AfxMessageBox(str);
+					m_mmlPos[ch] / pData->m_Note + 1, rest);
+				m_BarText += str;
 			}
 		}
 		m_SeekPos = m_mmlPos[pData->m_Track];
@@ -2307,7 +2313,6 @@ BOOL CMidiData::LoadMML(LPCSTR str, int nInit)
 		return SaveMML(dlg.GetPathName());
 	}
 
-	// a message box of the bar check can lead to the next melody
 	if ( m_bLoad )
 		return FALSE;
 	m_bLoad = TRUE;
@@ -2340,6 +2345,7 @@ BOOL CMidiData::LoadMML(LPCSTR str, int nInit)
 
 		ZeroMemory(m_mmlPos, sizeof(m_mmlPos));
 		ZeroMemory(m_mmlBase, sizeof(m_mmlBase));
+		ZeroMemory(m_mmlRest, sizeof(m_mmlRest));
 		// memset(m_mmlPitch, 2, sizeof(m_mmlPitch));		// MIDI‚Ì‰Šú‰»‚É’ˆÓ
 		memcpy(m_mmlIds, "\x41\x10\x42\x12", 4);			// MIDI DeviceID...
 
@@ -2356,12 +2362,21 @@ BOOL CMidiData::LoadMML(LPCSTR str, int nInit)
 		}
 	}
 
+	m_BarCount = 0;
+	m_BarText.Empty();
+
 	m_mmlStr = str;
 	ParseNote(ParseChar());
 
 	UpdateStep(&m_mmlData);
 	UpdateData(&m_mmlData);
 	m_mmlData.RemoveAll();
+
+	if ( m_BarCount > MML_BARLINEMAX ) {
+		CString str;
+		str.Format(_T("... (+%d)\r\n"), m_BarCount - MML_BARLINEMAX);
+		m_BarText += str;
+	}
 
 	m_bLoad = FALSE;
 

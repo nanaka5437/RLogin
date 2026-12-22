@@ -14,6 +14,7 @@
 #define	MML_VALUEMAX		0x00FFFFFF
 #define	MML_NESTMAX			64
 #define	MML_JOINTMAX		256
+#define	MML_BARLINEMAX		10
 
 class CMemBuffer : public CObject
 {
@@ -151,6 +152,9 @@ public:
 	CWordArray m_mmlParam;
 	int m_mmlPos[16];
 	int m_mmlBase[16];
+	int m_mmlRest[16];
+	int m_BarCount;
+	CString m_BarText;
 	BYTE m_mmlIds[4];
 	BYTE m_mmlPitch[16];
 	CMMLData m_mmlData; 
