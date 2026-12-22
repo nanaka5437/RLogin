@@ -3979,7 +3979,7 @@ int CScript::Exec()
 				if ( sp->m_Type == VALTYPE_DSTRING ) {
 					p = sp->m_Buf.PutSpc(sizeof(DCHAR));
 					p[0] = p[1] = p[2] = p[3] = '\0';
-					*(m_Stack->m_Next) = (WCHAR *)(p);
+					*(m_Stack->m_Next) = (DCHAR *)(p);
 				} else if ( sp->m_Type == VALTYPE_WSTRING ) {
 					p = sp->m_Buf.PutSpc(sizeof(WCHAR));
 					p[0] = p[1] = '\0';
@@ -3995,6 +3995,10 @@ int CScript::Exec()
 			StackPop();
 			break;
 		case CM_INDEX:
+			if ( sp != NULL && sp->m_Type == VALTYPE_IDENT && sp->GetType() != VALTYPE_COMPLEX ) {
+				if ( (n = (int)*m_Stack) < 0 || n > 0x0FFFFFFF )
+					throw _T("String index out of range");
+			}
 			if ( sp->m_Type == VALTYPE_IDENT ) {
 				int n, i;
 				BYTE *p;
