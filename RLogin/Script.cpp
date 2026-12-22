@@ -6573,6 +6573,9 @@ int CScript::Func03(int cmd, CScriptValue &local)
 //////////////////////////////////////////////////////////////////////
 // StdString Func
 
+static void IgnoreInvalidParameter(const wchar_t *, const wchar_t *, const wchar_t *, unsigned int, uintptr_t)
+{
+}
 int CScript::Func02(int cmd, CScriptValue &local)
 {
 	CScriptValue *acc = (CScriptValue *)local;
@@ -6668,8 +6671,14 @@ int CScript::Func02(int cmd, CScriptValue &local)
 			char tmp[1024];
 			if ( local.GetSize() < 2 || (t = (time_t)(int)local[1]) == 0 )
 				time(&t);
-			tm = localtime(&t);
-			strftime(tmp, 1024, (LPCSTR)local[0], tm);
+			tmp[0] = '\0';
+			if ( (tm = localtime(&t)) != NULL ) {
+				// an unknown format calls the handler, by default it ends the program
+				_invalid_parameter_handler old = _set_thread_local_invalid_parameter_handler(IgnoreInvalidParameter);
+				if ( strftime(tmp, 1024, (LPCSTR)local[0], tm) == 0 )
+					tmp[0] = '\0';
+				_set_thread_local_invalid_parameter_handler(old);
+			}
 			(*acc) = (LPCSTR)tmp;
 		}
 		break;
@@ -6681,6 +6690,10 @@ int CScript::Func02(int cmd, CScriptValue &local)
 				time(&t);
 			tm = localtime(&t);
 			acc->RemoveAll();
+			if ( tm == NULL ) {
+				(*acc) = (int)0;
+				break;
+			}
 			(*acc) = (int)t;
 			(*acc)[_T("seconds")] = (int)tm->tm_sec;
 			(*acc)[_T("minutes")] = (int)tm->tm_min;
@@ -6701,19 +6714,20 @@ int CScript::Func02(int cmd, CScriptValue &local)
 			struct tm *tm;
 			time(&t);
 			tm = localtime(&t);
-			if ( local.GetSize() >= 6 )
+			tm->tm_isdst = (-1);
+			if ( local.GetSize() > 6 )
 				tm->tm_isdst = (int)local[6];
-			if ( local.GetSize() >= 5 )
+			if ( local.GetSize() > 5 )
 				tm->tm_year = (int)local[5] - 1900;
-			if ( local.GetSize() >= 4 )
+			if ( local.GetSize() > 4 )
 				tm->tm_mday = (int)local[4];
-			if ( local.GetSize() >= 3 )
+			if ( local.GetSize() > 3 )
 				tm->tm_mon = (int)local[3] - 1;
-			if ( local.GetSize() >= 2 )
+			if ( local.GetSize() > 2 )
 				tm->tm_sec = (int)local[2];
-			if ( local.GetSize() >= 1 )
+			if ( local.GetSize() > 1 )
 				tm->tm_min = (int)local[1];
-			if ( local.GetSize() >= 0 )
+			if ( local.GetSize() > 0 )
 				tm->tm_hour = (int)local[0];
 			(*acc) = (int)mktime(tm);
 		}
