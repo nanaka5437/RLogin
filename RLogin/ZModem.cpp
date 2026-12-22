@@ -903,7 +903,7 @@ NEXTFILE:
 			Zctlesc  = (Rxhdr[ZF0] & TESCCTL) ? 1 : 0;
 			Usevhdrs = (Rxhdr[ZF1] & CANVHDR) ? 1 : 0;
 
-			if ( Rxbuflen = (0377 & Rxhdr[ZP0]) + ((0377 & Rxhdr[ZP1]) << 8) <= 0 )
+			if ( (Rxbuflen = (0377 & Rxhdr[ZP0]) + ((0377 & Rxhdr[ZP1]) << 8)) <= 0 )
 				Rxbuflen = 1024;
 			else if ( Rxbuflen > ZBUFSIZE )
 				Rxbuflen = ZBUFSIZE;
