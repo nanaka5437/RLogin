@@ -5635,7 +5635,7 @@ int Cssh::SSH2MsgChannelRequesst(CBuffer *bp)
 
 	if ( reply ) {
 		tmp.Put8Bit(success ? SSH2_MSG_CHANNEL_SUCCESS : SSH2_MSG_CHANNEL_FAILURE);
-		tmp.Put32Bit(id);
+		tmp.Put32Bit(pChan->m_RemoteID);
 		SendPacket2(&tmp);
 	}
 	return 0;
