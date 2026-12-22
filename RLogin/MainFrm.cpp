@@ -4656,7 +4656,7 @@ LRESULT CMainFrame::OnSpeakMsg(WPARAM wParam, LPARAM lParam)
 				break;
 			if ( status.ulInputWordLen <= 0 )
 				break;
-			if ( (ULONG)m_SpeakData[m_SpeakQueTop].pos.GetSize() < (status.ulInputWordPos + status.ulInputWordLen - 1) )
+			if ( (ULONG)m_SpeakData[m_SpeakQueTop].pos.GetSize() < (status.ulInputWordPos + status.ulInputWordLen) )
 				break;
 
 			spos = m_SpeakData[m_SpeakQueTop].pos[status.ulInputWordPos];
@@ -4746,6 +4746,11 @@ void CMainFrame::OnSpeakText()
 		m_SpeakCols = m_SpeakActive[2] = 0;
 
 		SpeakQueIn();
+
+		if ( m_SpeakQueLen <= 0 ) {		// nothing to read
+			pVoice->SetInterest(0, 0);
+			return;
+		}
 
 		m_bVoiceEvent = TRUE;
 
