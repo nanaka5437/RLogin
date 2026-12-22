@@ -1170,6 +1170,12 @@ void CSFtp::SendEndReq(CCmdQue *pQue)
 			pQue->m_FileNode[0].m_flags &= ~(SSH2_FILEXFER_ATTR_SIZE | SSH2_FILEXFER_ATTR_UIDGID | SSH2_FILEXFER_ATTR_PERMISSIONS);		// Not Copy Permissions XXXXXXXX
 			pQue->m_FileNode[0].EncodeAttr(&(pQue->m_Msg));
 			SendCommand(pQue, &CSFtp::RemoteAttrWriteRes, SENDCMD_READOVERLAP);
+		} else if ( pQue->m_ErrOfs >= 0 && pQue->m_NextOfs > pQue->m_ErrOfs ) {
+			// The writes behind the failed one may have succeeded, resume would keep the hole
+			RemoteMakePacket(pQue, SSH2_FXP_FSETSTAT);
+			pQue->m_Msg.Put32Bit(SSH2_FILEXFER_ATTR_SIZE);
+			pQue->m_Msg.Put64Bit(pQue->m_ErrOfs);
+			SendCommand(pQue, &CSFtp::RemoteTruncWriteRes, SENDCMD_NOWAIT);
 		} else {
 			RemoteMakePacket(pQue, SSH2_FXP_CLOSE);
 			SendCommand(pQue, &CSFtp::RemoteCloseWriteRes, SENDCMD_NOWAIT);
@@ -2380,6 +2386,13 @@ int CSFtp::RemoteCloseWriteRes(int type, CBuffer *bp, class CCmdQue *pQue)
 	}
 
 	return TRUE;
+}
+int CSFtp::RemoteTruncWriteRes(int type, CBuffer *bp, class CCmdQue *pQue)
+{
+	// The error of the write is shown, not the result of this request
+	RemoteMakePacket(pQue, SSH2_FXP_CLOSE);
+	SendCommand(pQue, &CSFtp::RemoteCloseWriteRes, SENDCMD_NOWAIT);
+	return FALSE;
 }
 int CSFtp::RemoteAttrWriteRes(int type, CBuffer *bp, class CCmdQue *pQue)
 {
