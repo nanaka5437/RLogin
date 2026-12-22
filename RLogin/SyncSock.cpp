@@ -226,6 +226,11 @@ void CSyncSock::ThreadCommand(int cmd)
 		} else {
 			m_MultiFile = FALSE;
 			m_PathName = m_pDoc->LocalStr(m_FileName);
+			if ( (m_Param & CHKFILENAME_OPEN) == 0 ) {
+				int n;
+				while ( (n = m_PathName.FindOneOf(_T("\\/:"))) >= 0 )
+					m_PathName.Delete(0, n + 1);
+			}
 			m_ResvDoit = (FileDlgProc() ? TRUE : FALSE);
 		}
 		break;
