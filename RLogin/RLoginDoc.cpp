@@ -619,7 +619,7 @@ void CRLoginDoc::SetCmdInfo(CCommandLineInfoEx *pCmdInfo)
 		m_CmdLine.Empty();
 		break;
 	case DOCTYPE_REGISTORY:
-		m_CmdLine.Format(_T("/entry \"%s\""), (LPCTSTR)m_ServerEntry.m_EntryName);
+		m_CmdLine.Format(_T("/entry %s"), CCommandLineInfoEx::ShellEscape(m_ServerEntry.m_EntryName));
 		break;
 	case DOCTYPE_ENTRYFILE:
 	case DOCTYPE_MULTIFILE:
