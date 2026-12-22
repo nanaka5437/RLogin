@@ -128,7 +128,7 @@ public:
 	void UpDownInit(LONGLONG size, LONGLONG rems = 0L);
 	void UpDownStat(LONGLONG size);
 
-	LPCSTR PathNameToFileName(LPCTSTR pathName);
+	CStringA PathNameToFileName(LPCTSTR pathName);
 	BOOL FileDlgProc();
 	void PostCommand(int cmd);
 	BOOL SendCommand(int cmd);
