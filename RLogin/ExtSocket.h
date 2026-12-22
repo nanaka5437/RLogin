@@ -115,6 +115,7 @@ public:
 	CString m_ProxyStr;
 	CStringArray m_ProxyResult;
 	int m_ProxyCode;
+	int m_ProxyAuthCount;
 	int m_ProxyLength;
 	int m_ProxyNum;
 	CStringIndex m_ProxyAuth;

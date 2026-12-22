@@ -40,6 +40,7 @@ CExtSocket::CExtSocket(class CRLoginDoc *pDoc)
 	m_ProxyStatus = PRST_NONE;
 	m_ProxyLastError = 0;
 	m_ProxyCode = 0;
+	m_ProxyAuthCount = 0;
 	m_ProxyPort = 0;
 	m_ProxyLength = 0;
 	m_ProxyNum = 0;
@@ -196,6 +197,7 @@ BOOL CExtSocket::ProxyOpen(int mode, BOOL keep, LPCTSTR ProxyHost, UINT ProxyPor
 
 	m_SSL_keep = (m_ProxyStatus != PRST_NONE && m_SSL_mode == 1 ? keep : FALSE);
 	m_ProxyLastError = 0;
+	m_ProxyAuthCount = 0;
 	m_SSL_alpn.Empty();
 
 	m_ProxyHostAddr = RealHost;
@@ -1434,9 +1436,9 @@ BOOL CExtSocket::ProxyFunc()
 				break;
 			case 401:	// Authorization Required
 			case 407:	// Proxy-Authorization Required
-				if ( m_ProxyAuth.Find(_T("basic")) >= 0 )
+				if ( ++m_ProxyAuthCount <= 1 && m_ProxyAuth.Find(_T("basic")) >= 0 )
 					m_ProxyStatus = PRST_HTTP_BASIC;
-				else if ( m_ProxyAuth.Find(_T("digest")) >= 0 )
+				else if ( m_ProxyAuthCount <= 2 && m_ProxyAuth.Find(_T("digest")) >= 0 )
 					m_ProxyStatus = PRST_HTTP_DIGEST;
 				else {
 					m_ProxyStatus = PRST_HTTP_ERROR;
@@ -1896,7 +1898,7 @@ BOOL CExtSocket::ProxyFunc()
 						break;
 					case 401:	// Authorization Required
 					case 407:	// Proxy-Authorization Required
-						if ( m_ProxyAuth.Find(_T("basic")) >= 0 ) {
+						if ( ++m_ProxyAuthCount <= 1 && m_ProxyAuth.Find(_T("basic")) >= 0 ) {
 							A1.Clear();
 							m_pHttp2Ctx->PutHPackField(&A1, ":method", "CONNECT");
 							mbs.Format("%s:%d", TstrToUtf8(m_ProxyHost), m_ProxyPort);
@@ -1911,7 +1913,7 @@ BOOL CExtSocket::ProxyFunc()
 							m_pHttp2Ctx->SendHPackFrame(HTTP2_TYPE_HEADERS, HTTP2_FLAG_END_HEADERS, HTTP2_NEW_STREAMID, A1.GetPtr(), A1.GetSize());
 							m_ProxyStatus = PRST_HTTP2_BASIC;
 							break;
-						} else if ( m_ProxyAuth.Find(_T("digest")) >= 0 ) {
+						} else if ( m_ProxyAuthCount <= 2 && m_ProxyAuth.Find(_T("digest")) >= 0 ) {
 							if ( !ProxyMakeDigest(dig) )
 								break;
 							A1.Clear();
@@ -2111,7 +2113,7 @@ BOOL CExtSocket::ProxyFunc()
 						break;
 					case 401:	// Authorization Required
 					case 407:	// Proxy-Authorization Required
-						if ( m_ProxyAuth.Find(_T("basic")) >= 0 ) {
+						if ( ++m_ProxyAuthCount <= 1 && m_ProxyAuth.Find(_T("basic")) >= 0 ) {
 							A1.Clear();
 							m_pHttp3Ctx->PutHeaderBase(&A1);
 							m_pHttp3Ctx->PutQPackField(&A1, ":method", "CONNECT");
@@ -2127,7 +2129,7 @@ BOOL CExtSocket::ProxyFunc()
 							m_pHttp3Ctx->SendQPackFrame(HTTP3_TYPE_HEADERS, A1.GetPtr(), A1.GetSize());
 							m_ProxyStatus = PRST_HTTP3_BASIC;
 							break;
-						} else if ( m_ProxyAuth.Find(_T("digest")) >= 0 ) {
+						} else if ( m_ProxyAuthCount <= 2 && m_ProxyAuth.Find(_T("digest")) >= 0 ) {
 							if ( !ProxyMakeDigest(dig) )
 								break;
 							A1.Clear();
