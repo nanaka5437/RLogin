@@ -53,7 +53,9 @@ BOOL CViewDropTarget::OnDrop(CWnd* pWnd, COleDataObject* pDataObject, DROPEFFECT
 		if ( (hData = pDataObject->GetGlobalData(CF_HDROP)) == NULL )
 			return FALSE;
 
+		// OnDropFiles does not call DragFinish
 		pWnd->SendMessage(WM_DROPFILES, (WPARAM)hData);
+		GlobalFree(hData);
 		return TRUE;
 
 	} else if ( pDataObject->IsDataAvailable(CF_FILEDESCRIPTOR) ) {
@@ -4013,7 +4015,7 @@ void CRLoginView::OnDropFiles(HDROP hDropInfo)
 			delete [] pFileName;
 			pFileName = new TCHAR[max + 1];
 		}
-		DragQueryFile(hDropInfo, i, pFileName, max);
+		DragQueryFile(hDropInfo, i, pFileName, max + 1);
 		SetDropFile(pFileName, doCmd, doSub);
 	}
 
