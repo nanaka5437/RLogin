@@ -203,7 +203,7 @@ BOOL CFifoPipe::Open(LPCTSTR pCommand, BOOL bNew)
 		startInfo.hStdOutput = m_hIn[1];
 		startInfo.hStdError  = m_hIn[1];
 
-		if ( !CreateProcess(NULL, (LPTSTR)(LPCTSTR)pCommand, NULL, NULL, TRUE, CREATE_NEW_PROCESS_GROUP, NULL, NULL, &startInfo, &m_proInfo) ) {
+		if ( !CreateProcess(NULL, (LPTSTR)(LPCTSTR)pCommand, NULL, NULL, TRUE, 0, NULL, NULL, &startInfo, &m_proInfo) ) {
 			m_nLastError = GetLastError();
 			::ThreadMessageBox(_T("Pipe create process error\n'%s'\n"), pCommand);
 			return FALSE;
@@ -291,10 +291,50 @@ void CFifoPipe::Close()
 	m_hIn[0] =  m_hIn[1]  = NULL;
 	m_hOut[0] = m_hOut[1] = NULL;
 }
+
+static CCriticalSection ConsoleCtrlSemaphore;
+static CEvent ConsoleCtrlEvent;
+
+static BOOL WINAPI ConsoleCtrlHandler(DWORD dwCtrlType)
+{
+	if ( dwCtrlType != CTRL_C_EVENT && dwCtrlType != CTRL_BREAK_EVENT )
+		return FALSE;
+
+	ConsoleCtrlEvent.SetEvent();
+	return TRUE;
+}
 void CFifoPipe::SendBreak(int opt)
 {
-	if ( m_proInfo.hProcess != NULL )
-		GenerateConsoleCtrlEvent((opt ? CTRL_BREAK_EVENT : CTRL_C_EVENT), m_proInfo.dwProcessId);
+	int n;
+	HANDLE hStd[3];
+	static const DWORD StdTab[3] = { STD_INPUT_HANDLE, STD_OUTPUT_HANDLE, STD_ERROR_HANDLE };
+
+	if ( m_proInfo.hProcess == NULL )
+		return;
+
+	// A process can be attached to only one console
+	ConsoleCtrlSemaphore.Lock();
+
+	for ( n = 0 ; n < 3 ; n++ )
+		hStd[n] = GetStdHandle(StdTab[n]);
+
+	if ( AttachConsole(m_proInfo.dwProcessId) ) {
+		// The event is also sent to this process, do not exit by the default handler
+		if ( SetConsoleCtrlHandler(ConsoleCtrlHandler, TRUE) ) {
+			ConsoleCtrlEvent.ResetEvent();
+			if ( !GenerateConsoleCtrlEvent((opt ? CTRL_BREAK_EVENT : CTRL_C_EVENT), 0) || WaitForSingleObject(ConsoleCtrlEvent, 1000) == WAIT_OBJECT_0 ) {
+				FreeConsole();
+				SetConsoleCtrlHandler(ConsoleCtrlHandler, FALSE);
+			} else
+				FreeConsole();		// Keep the handler, the event may still come
+		} else
+			FreeConsole();
+
+		for ( n = 0 ; n < 3 ; n++ )
+			SetStdHandle(StdTab[n], hStd[n]);
+	}
+
+	ConsoleCtrlSemaphore.Unlock();
 }
 
 void CFifoPipe::OnProcWait()
@@ -308,7 +348,7 @@ void CFifoPipe::OnProcWait()
 		HandleTab[1] = m_proInfo.hProcess;
 		HandleTab[2] = m_MsgEvent;
 
-		if ( (n = WaitForMultipleObjects(2, HandleTab, FALSE, INFINITE)) == WAIT_FAILED ) {
+		if ( (n = WaitForMultipleObjects(3, HandleTab, FALSE, INFINITE)) == WAIT_FAILED ) {
 			break;
 		} else if ( n == WAIT_OBJECT_0 ) {			// m_AbortEvent
 			break;
