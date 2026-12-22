@@ -405,6 +405,12 @@ TD {
             <TD align="left">ABCXYZ</TD>
           </TR>
           <TR>
+            <TD align="center">\1 … \9</TD>
+            <TD align="left">n番目のグループ(…)と同じ文字列にマッチ（グループが無い場合や8進数字が続く場合は8進数表現）</TD>
+            <TD align="left">(A|B)X\1</TD>
+            <TD align="left">AXA</TD>
+          </TR>
+          <TR>
             <TD align="center">(?:…)</TD>
             <TD align="left">グループにまとめる</TD>
             <TD align="left"></TD>

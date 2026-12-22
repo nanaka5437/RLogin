@@ -499,6 +499,9 @@ void CRegEx::Init(int CompleFlag)
 	m_CompStrBuf = NULL;
 	m_ErrMsg.Empty();
 	m_CompleFlag = CompleFlag;
+	m_Arg = m_Count = 0;
+	m_bTrack = FALSE;
+	TrackInit();
 }
 void CRegEx::InitChar(LPCTSTR str)
 {
@@ -932,6 +935,19 @@ CRegExNode *CRegEx::CompileSub(DCHAR endc)
 		case L'\\':
 			if ( (ch = GetChar()) == EOF )
 				break;
+			if ( ch >= L'1' && ch <= L'9' ) {
+				// A single digit is a back reference if there is such a group
+				nx = GetChar();
+				UnGetChar(nx);
+				if ( (int)(ch - L'0') <= (int)m_CapArg.GetSize() && !(nx >= L'0' && nx <= L'7') ) {
+					lp = rp;
+					rp->m_Left = AllocNode(RGE_BACKREF);
+					rp = rp->m_Left;
+					rp->m_SChar = m_CapArg[ch - L'1'];
+					m_bTrack = TRUE;
+					break;
+				}
+			}
 			if ( (tp = CompileExtChar(ch, rp)) != NULL ) {
 				lp = rp;
 				rp = tp;
@@ -1131,6 +1147,11 @@ CRegExNode *CRegEx::CompileSub(DCHAR endc)
 			if ( (rp->m_Left = AllocNode(RGE_GROUPSTART)) == NULL )
 				break;
 			rp->m_Left->m_EChar = m_Arg++;
+			if ( (n & 033) == 0 )
+				m_CapArg.Add(rp->m_Left->m_EChar);
+			// Not for the inline patterns, which are expanded to a lookaround too
+			if ( (n & 003) != 0 && m_CompStrBuf->m_Next == NULL )
+				m_bTrack = TRUE;
 			m_ArgStack.AddHead(rp->m_Left->m_EChar);
 			switch(n & 0700) {
 			case 0100:	// (?i...)
@@ -1143,20 +1164,22 @@ CRegExNode *CRegEx::CompileSub(DCHAR endc)
 				break;
 			}
 			rp->m_Left->m_Left = CompileSub(')');
-			if ( (n & 002) != 0 )
-				CompileReverse(rp->m_Left->m_Left);
 		    while ( rp->m_Left != NULL )
 				rp = rp->m_Left;
 			m_ArgStack.RemoveHead();
 			rp->m_Left = AllocNode(RGE_GROUPEND);
 			switch(n & 0077) {
 			case 001:	// ...(?=...)
-			case 002:	// ...(?!...)
 				rp->m_Left->m_EChar = REG_BLOCK_RIGHT;
 				break;
+			case 002:	// ...(?!...)
+				rp->m_Left->m_EChar = REG_BLOCK_NEGRIGHT;
+				break;
 			case 011:	// (?<=...)...
-			case 012:	// (?<!...)...
 				rp->m_Left->m_EChar = REG_BLOCK_LEFT;
+				break;
+			case 012:	// (?<!...)...
+				rp->m_Left->m_EChar = REG_BLOCK_NEGLEFT;
 				break;
 			case 020:	// (?:...)
 				rp->m_Left->m_EChar = REG_BLOCK_NONE;
@@ -1238,6 +1261,9 @@ BOOL CRegEx::Compile(LPCTSTR str)
 	m_Arg = 1;
 	m_ArgStack.RemoveAll();
 	m_Count = 0;
+	m_bTrack = FALSE;
+	m_CapArg.RemoveAll();
+	TrackInit();
 	RemoveAllNode();
 	InitChar(str);
 
@@ -1502,7 +1528,11 @@ BOOL CRegEx::ConvertStr(LPCTSTR str, LPCTSTR pat, CString &buf)
 	MatchCharInit();
 
 	for ( n = a = 0 ; n < len ; n++ ) {
-		if ( MatchChar(tmp[n], n, &res) && (res.m_Status == REG_MATCH || res.m_Status == REG_MATCHOVER) ) {
+		if ( !MatchChar(tmp[n], n, &res) )
+			continue;
+		do {
+			if ( res.m_Status != REG_MATCH && res.m_Status != REG_MATCHOVER )
+				break;
 			while ( a < (int)res.m_Idx[res[0].m_SPos] )
 				wrk += tmp[a++];
 			ConvertRes(TstrToUni(pat), wstr, &res);
@@ -1512,7 +1542,7 @@ BOOL CRegEx::ConvertStr(LPCTSTR str, LPCTSTR pat, CString &buf)
 			else
 				a = n + 1;
 			rt = TRUE;
-		}
+		} while ( MatchNext(&res) );
 	}
 
 	while ( a < len )
@@ -1536,8 +1566,24 @@ int CRegEx::SplitStr(LPCTSTR str, CStringArray &data)
 	MatchCharInit();
 	data.RemoveAll();
 
-	for ( n = a = 0 ; n < len ; ) {
-		if ( MatchChar(tmp[n], n, &res) && (res.m_Status == REG_MATCH || res.m_Status == REG_MATCHOVER) ) {
+	for ( n = a = 0 ; n < len && m_bTrack ; n++ ) {
+		if ( !MatchChar(tmp[n], n, &res) )
+			continue;
+		do {
+			if ( res.m_Status != REG_MATCH && res.m_Status != REG_MATCHOVER )
+				break;
+			data.Add(UniToTstr(tmp.Mid(a, res.m_Idx[res[0].m_SPos] - a)));
+			if ( res[0].m_EPos < res.m_Idx.GetSize() )
+				a = res.m_Idx[res[0].m_EPos];
+			else
+				a = n + 1;
+		} while ( MatchNext(&res) );
+	}
+
+	for ( ; n < len ; ) {
+		// A match has to go on behind the last one
+		if ( MatchChar(tmp[n], n, &res) && (res.m_Status == REG_MATCH || res.m_Status == REG_MATCHOVER) &&
+				(int)res.m_Idx[res[0].m_SPos] >= a && (res[0].m_EPos >= res.m_Idx.GetSize() || (int)res.m_Idx[res[0].m_EPos] > a) ) {
 			data.Add(UniToTstr(tmp.Mid(a, res.m_Idx[res[0].m_SPos] - a)));
 			if ( res[0].m_EPos < res.m_Idx.GetSize() )
 				n = a = res.m_Idx[res[0].m_EPos];
@@ -1560,6 +1606,8 @@ void CRegEx::MatchCharInit()
 	while ( HeadQue(0) != NULL );
 	while ( HeadQue(1) != NULL );
 	while ( HeadQue(2) != NULL );
+
+	TrackInit();
 
 	m_WorkSeq = 0;
 	while ( (wp = m_WorkHead) != NULL ) {
@@ -1598,6 +1646,22 @@ BOOL CRegEx::MatchChar(DCHAR ch, int idx, CRegExRes *res)
 		return TRUE;
 	} else if ( ch == 0 || (ch >= 0x180B && ch <= 0x180D) || (ch >= 0xFE00 && ch <= 0xFE0F) || (ch >= 0xE0100 && ch <= 0xE01EF) )
 		return FALSE;
+
+	if ( m_bTrack ) {
+		// Keep some characters before the current attempt for (?<=...)
+		if ( m_TrackTop > (REG_MAXREP * 2) ) {
+			i = m_TrackTop - REG_MAXREP;
+			m_TrackStr.Delete(0, i);
+			m_TrackIdx.RemoveAt(0, i);
+			m_TrackTop -= i;
+			if ( m_TrackLast >= 0 )
+				m_TrackLast -= i;
+		}
+		m_TrackStr += ch;
+		m_TrackIdx.Add(idx);
+		m_bTrackRest = TRUE;
+		return MatchNext(res);
+	}
 
 	if ( m_WorkFree == NULL ) {
 		wp = new CRegExWork[REG_TABMEM_SIZE];
@@ -1901,4 +1965,455 @@ BOOL CRegEx::MatchChar(DCHAR ch, int idx, CRegExRes *res)
 	}
 
 	return (whp != NULL || wop != NULL ? TRUE : FALSE);
+}
+
+//////////////////////////////////////////////////////////////////////
+// Backtracking matcher
+//
+// MatchChar() follows all alternatives at once with one set of group
+// positions, which is not enough for (?!...), (?<!...), \1 and for a
+// lookahead in the middle of a pattern. Such a pattern is run here on the
+// characters received so far. An attempt which reached the end of them is
+// repeated with the next character.
+
+#define	REG_TRACK_FAIL		0
+#define	REG_TRACK_MATCH		1
+#define	REG_TRACK_ABORT		2		// undecided or too many steps
+
+// m_TrackVal : 4 values for each group, 2 for each loop
+#define	REG_TRACK_SPOS(i)	((i) * 4)
+#define	REG_TRACK_EPOS(i)	((i) * 4 + 1)
+#define	REG_TRACK_OPEN(i)	((i) * 4 + 2)
+#define	REG_TRACK_FLAG(i)	((i) * 4 + 3)
+#define	REG_TRACK_COUNT(i)	(m_Arg * 4 + (i) * 2)
+#define	REG_TRACK_LOOP(i)	(m_Arg * 4 + (i) * 2 + 1)
+
+void CRegEx::TrackInit()
+{
+	m_TrackStr.Empty();
+	m_TrackIdx.RemoveAll();
+	m_TrackTop = 0;
+	m_TrackLast = (-1);
+	m_bTrackRest = FALSE;
+	m_TrackBackLen = 0;
+	m_TrackUndoLen = 0;
+}
+void CRegEx::TrackSet(int idx, int value)
+{
+	if ( m_TrackUndoLen >= (int)m_TrackUndo.GetSize() )
+		m_TrackUndo.SetSize(m_TrackUndoLen + 1024);
+
+	m_TrackUndo[m_TrackUndoLen].m_Idx = idx;
+	m_TrackUndo[m_TrackUndoLen].m_Value = m_TrackVal[idx];
+	m_TrackUndoLen++;
+
+	m_TrackVal[idx] = value;
+}
+void CRegEx::TrackPush(CRegExNode *np, int pos, int Flag)
+{
+	if ( m_TrackBackLen >= (int)m_TrackBack.GetSize() )
+		m_TrackBack.SetSize(m_TrackBackLen + 1024);
+
+	m_TrackBack[m_TrackBackLen].m_Node = np;
+	m_TrackBack[m_TrackBackLen].m_Pos = pos;
+	m_TrackBack[m_TrackBackLen].m_Flag = Flag;
+	m_TrackBack[m_TrackBackLen].m_UndoLen = m_TrackUndoLen;
+	m_TrackBackLen++;
+}
+void CRegEx::TrackUndoTo(int len)
+{
+	while ( m_TrackUndoLen > len ) {
+		m_TrackUndoLen--;
+		m_TrackVal[m_TrackUndo[m_TrackUndoLen].m_Idx] = m_TrackUndo[m_TrackUndoLen].m_Value;
+	}
+}
+BOOL CRegEx::TrackCheckChar(CRegExNode *np, DCHAR ch, int Flag)
+{
+	int n;
+	BOOL hit = FALSE;
+	BOOL neg = (np->m_Type == RGE_NEGCHAR || np->m_Type == RGE_NEGMAP ? TRUE : FALSE);
+	CRegExNode *ip;
+
+	if ( IsRegSpChar(ch) )
+		return FALSE;
+
+	for ( n = 0 ; n < 2 && !hit ; n++ ) {
+		if ( n > 0 && ((Flag & REG_NQFLAG_NOCASE) == 0 || (ch = RevLowerUpeer(ch)) == 0) )
+			break;
+
+		if ( np->m_Type == RGE_CHKMAP || np->m_Type == RGE_NEGMAP ) {
+			if ( ch >= np->m_SChar && ch <= np->m_EChar && (np->m_Map[(ch - np->m_SChar) / REG_MAPBITS] & (1 << ((ch - np->m_SChar) % REG_MAPBITS))) != 0 )
+				hit = TRUE;
+		} else {
+			for ( ip = np ; ip != NULL && !hit ; ip = ip->m_Right ) {
+				if ( ch >= ip->m_SChar && ch <= ip->m_EChar )
+					hit = TRUE;
+			}
+		}
+	}
+
+	return (hit != neg ? TRUE : FALSE);
+}
+int CRegEx::TrackFixLen(CRegExNode *np, CRegExNode *ep)
+{
+	int len = 0;
+
+	// Number of characters between np and ep, -1 if it is not fixed
+	for ( ; np != NULL && np != ep ; np = np->m_Left ) {
+		switch(np->m_Type) {
+		case RGE_CHKMAP: case RGE_NEGMAP:
+		case RGE_RANGECHAR: case RGE_NEGCHAR:
+			len++;
+			break;
+		case RGE_NOCASE: case RGE_CASE:
+		case RGE_LINETOP: case RGE_NEGTOP:
+		case RGE_LINEBTM: case RGE_NEGBTM:
+			break;
+		default:
+			return (-1);
+		}
+	}
+	return len;
+}
+int CRegEx::TrackRun(CRegExNode *top, CRegExNode *ep, int &pos, int target, int reject, int Flag)
+{
+	int i, n, rc, min, max, len, limit;
+	int BackBase = m_TrackBackLen;
+	int UndoBase = m_TrackUndoLen;
+	BOOL hit, fail, save;
+	DCHAR ch;
+	CRegExNode *np = top;
+
+	// Runs from top to ep. The end has to be target (if >= 0) and must not be reject.
+	for ( ; ; ) {
+		if ( ++m_TrackStep > REG_TRACK_MAXSTEP )
+			return REG_TRACK_ABORT;
+
+		fail = FALSE;
+
+		if ( np == ep ) {
+			if ( (target < 0 || pos == target) && pos != reject ) {
+				m_TrackBackLen = BackBase;
+				return REG_TRACK_MATCH;
+			}
+			fail = TRUE;
+
+		} else if ( np == NULL ) {
+			fail = TRUE;
+
+		} else switch(np->m_Type) {
+		case RGE_GROUPSTART:
+			i = np->m_EChar;
+			TrackSet(REG_TRACK_OPEN(i), pos);
+			TrackSet(REG_TRACK_FLAG(i), Flag);
+
+			if ( np->m_Left->m_Type == RGE_GREEDSTART ) {		// (?>...)
+				if ( (rc = TrackRun(np->m_Left, np->m_Right, pos, (-1), (-1), Flag)) == REG_TRACK_ABORT )
+					return rc;
+				else if ( rc == REG_TRACK_FAIL )
+					fail = TRUE;
+				else
+					np = np->m_Right;
+				break;
+			}
+
+			// "^" and "$" are compiled as a group too
+			if ( (np->m_Left->m_Type == RGE_LINETOP || np->m_Left->m_Type == RGE_LINEBTM) && np->m_Left->m_Left == np->m_Right ) {
+				np = np->m_Left;
+				break;
+			}
+
+			switch(np->m_Right->m_EChar) {
+			case REG_BLOCK_RIGHT:			// (?=...)
+			case REG_BLOCK_NEGRIGHT:		// (?!...)
+				save = m_bTrackHitEnd;
+				limit = m_TrackLimit;
+				m_bTrackHitEnd = FALSE;
+				m_TrackLimit = m_TrackStr.GetLength();
+				n = pos;
+				rc = TrackRun(np->m_Left, np->m_Right, n, (-1), (-1), Flag);
+				hit = m_bTrackHitEnd;
+				m_TrackLimit = limit;
+				if ( rc == REG_TRACK_ABORT ) {
+					m_bTrackHitEnd |= save;
+					return rc;
+				}
+				if ( np->m_Right->m_EChar == REG_BLOCK_NEGRIGHT ) {
+					// Not decided before the following characters are known
+					if ( rc == REG_TRACK_FAIL && hit )
+						return REG_TRACK_ABORT;
+					m_bTrackHitEnd = save;
+					fail = (rc == REG_TRACK_MATCH ? TRUE : FALSE);
+				} else {
+					m_bTrackHitEnd = (rc == REG_TRACK_FAIL && hit ? TRUE : save);
+					fail = (rc == REG_TRACK_FAIL ? TRUE : FALSE);
+				}
+				np = np->m_Right->m_Left;
+				break;
+
+			case REG_BLOCK_LEFT:			// (?<=...)
+			case REG_BLOCK_NEGLEFT:			// (?<!...)
+				limit = m_TrackLimit;
+				m_TrackLimit = pos;
+				rc = REG_TRACK_FAIL;
+				if ( (len = TrackFixLen(np->m_Left, np->m_Right)) >= 0 )
+					min = max = len;
+				else {
+					min = 0;
+					max = REG_MAXREP;
+				}
+				for ( i = min ; i <= max && i <= pos && rc == REG_TRACK_FAIL ; i++ ) {
+					n = pos - i;
+					rc = TrackRun(np->m_Left, np->m_Right, n, pos, (-1), Flag);
+				}
+				m_TrackLimit = limit;
+				if ( rc == REG_TRACK_ABORT )
+					return rc;
+				fail = ((rc == REG_TRACK_MATCH) == (np->m_Right->m_EChar == REG_BLOCK_NEGLEFT) ? TRUE : FALSE);
+				np = np->m_Right->m_Left;
+				break;
+
+			default:
+				np = np->m_Left;
+				break;
+			}
+			break;
+
+		case RGE_GROUPEND:
+			i = np->m_Right->m_EChar;
+			if ( np->m_EChar == REG_BLOCK_STD ) {
+				TrackSet(REG_TRACK_SPOS(i), m_TrackVal[REG_TRACK_OPEN(i)]);
+				TrackSet(REG_TRACK_EPOS(i), pos);
+			}
+			Flag = m_TrackVal[REG_TRACK_FLAG(i)];
+			np = np->m_Left;
+			break;
+
+		case RGE_LOOPSTART:
+			if ( np->m_Left->m_Type == RGE_GREEDSTART && (np != top || ep != np->m_Right) ) {	// possessive, no way back into the loop
+				if ( (rc = TrackRun(np, np->m_Right, pos, (-1), (-1), Flag)) == REG_TRACK_ABORT )
+					return rc;
+				else if ( rc == REG_TRACK_FAIL )
+					fail = TRUE;
+				else
+					np = np->m_Right;
+				break;
+			}
+
+			TrackSet(REG_TRACK_COUNT(np->m_SChar), 0);
+			TrackSet(REG_TRACK_LOOP(np->m_SChar), pos);
+
+			if ( np->m_EChar == 0 ) {
+				if ( np->m_Left->m_Type == RGE_LOOPSHORT ) {
+					TrackPush(np->m_Left, pos, Flag);
+					np = np->m_Right;
+				} else {
+					TrackPush(np->m_Right, pos, Flag);
+					np = np->m_Left;
+				}
+			} else
+				np = np->m_Left;
+			break;
+
+		case RGE_LOOPEND:
+			i = m_TrackVal[REG_TRACK_COUNT(np->m_SChar)] + 1;
+			n = m_TrackVal[REG_TRACK_LOOP(np->m_SChar)];
+			min = np->m_EChar >> 16;
+			max = np->m_EChar & 0xFFFF;
+
+			TrackSet(REG_TRACK_COUNT(np->m_SChar), i);
+			TrackSet(REG_TRACK_LOOP(np->m_SChar), pos);
+
+			if ( i < min )
+				np = np->m_Right;
+			else if ( i >= max || n == pos )		// an empty repetition would never end
+				np = np->m_Left;
+			else if ( np->m_Right->m_Type == RGE_LOOPSHORT ) {
+				TrackPush(np->m_Right, pos, Flag);
+				np = np->m_Left;
+			} else {
+				TrackPush(np->m_Left, pos, Flag);
+				np = np->m_Right;
+			}
+			break;
+
+		case RGE_BRANCHES:
+			if ( np->m_Right != NULL ) {
+				TrackPush(np->m_Left, pos, Flag);
+				np = np->m_Right;
+			} else
+				np = np->m_Left;
+			break;
+
+		case RGE_LINETOP:
+		case RGE_NEGTOP:
+			ch = (pos > 0 ? m_TrackStr[pos - 1] : 0);
+			hit = (ch == L'\n' || ch == REGSPCHAR_LINETOP ? TRUE : FALSE);
+			if ( hit != (np->m_Type == RGE_LINETOP ? TRUE : FALSE) )
+				fail = TRUE;
+			np = np->m_Left;
+			break;
+
+		case RGE_LINEBTM:
+		case RGE_NEGBTM:
+			if ( pos >= m_TrackStr.GetLength() ) {
+				m_bTrackHitEnd = TRUE;
+				fail = TRUE;
+				break;
+			}
+			ch = m_TrackStr[pos];
+			hit = (ch == L'\r' || ch == REGSPCHAR_LINEEND ? TRUE : FALSE);
+			if ( hit != (np->m_Type == RGE_LINEBTM ? TRUE : FALSE) )
+				fail = TRUE;
+			np = np->m_Left;
+			break;
+
+		case RGE_CHKMAP:
+		case RGE_NEGMAP:
+		case RGE_RANGECHAR:
+		case RGE_NEGCHAR:
+			if ( pos >= m_TrackLimit ) {
+				if ( pos >= m_TrackStr.GetLength() )
+					m_bTrackHitEnd = TRUE;
+				fail = TRUE;
+			} else if ( TrackCheckChar(np, m_TrackStr[pos], Flag) ) {
+				pos++;
+				np = np->m_Left;
+			} else
+				fail = TRUE;
+			break;
+
+		case RGE_BACKREF:
+			i = np->m_SChar;
+			n = m_TrackVal[REG_TRACK_SPOS(i)];
+			len = m_TrackVal[REG_TRACK_EPOS(i)];
+			if ( n < 0 ) {				// the group did not take part
+				fail = TRUE;
+				break;
+			}
+			for ( ; n < len ; n++, pos++ ) {
+				if ( pos >= m_TrackLimit ) {
+					if ( pos >= m_TrackStr.GetLength() )
+						m_bTrackHitEnd = TRUE;
+					break;
+				}
+				ch = m_TrackStr[pos];
+				if ( ch != m_TrackStr[n] && ((Flag & REG_NQFLAG_NOCASE) == 0 || RevLowerUpeer(ch) != m_TrackStr[n]) )
+					break;
+			}
+			if ( n < len )
+				fail = TRUE;
+			np = np->m_Left;
+			break;
+
+		case RGE_NOCASE:
+			Flag |= REG_NQFLAG_NOCASE;
+			np = np->m_Left;
+			break;
+		case RGE_CASE:
+			Flag &= ~REG_NQFLAG_NOCASE;
+			np = np->m_Left;
+			break;
+
+		default:		// RGE_LOOPSHORT, RGE_GREEDSTART, RGE_GREEDEND
+			np = np->m_Left;
+			break;
+		}
+
+		if ( fail ) {
+			if ( m_TrackBackLen <= BackBase ) {
+				TrackUndoTo(UndoBase);
+				return REG_TRACK_FAIL;
+			}
+			m_TrackBackLen--;
+			np   = m_TrackBack[m_TrackBackLen].m_Node;
+			pos  = m_TrackBack[m_TrackBackLen].m_Pos;
+			Flag = m_TrackBack[m_TrackBackLen].m_Flag;
+			TrackUndoTo(m_TrackBack[m_TrackBackLen].m_UndoLen);
+		}
+	}
+}
+BOOL CRegEx::MatchNext(CRegExRes *res)
+{
+	int i, n, rc, pos, len, base, status;
+	CRegExArg arg;
+
+	// Next match in the characters which are left after the last one
+	if ( !m_bTrack || !m_bTrackRest )
+		return FALSE;
+
+	m_bTrackRest = FALSE;
+	m_TrackStep = 0;
+	status = REG_NOMATCH;
+	len = m_TrackStr.GetLength();
+
+	for ( ; m_TrackTop < len ; m_TrackTop++, m_TrackLast = (-1) ) {
+		m_TrackVal.SetSize(m_Arg * 4 + m_Count * 2);
+		for ( i = 0 ; i < (int)m_TrackVal.GetSize() ; i++ )
+			m_TrackVal[i] = (-1);
+
+		m_TrackBackLen = m_TrackUndoLen = 0;
+		m_TrackLimit = len;
+		m_bTrackHitEnd = FALSE;
+
+		pos = m_TrackTop;
+		rc = TrackRun(m_NodeHead->m_Left, m_NodeHead->m_Right, pos, (-1), m_TrackTop, 0);
+
+		if ( m_TrackStep > REG_TRACK_MAXSTEP ) {	// give up the characters up to here
+			m_TrackTop = len;
+			break;
+		}
+
+		if ( m_bTrackHitEnd && (len - m_TrackTop) <= REG_MAXREP ) {
+			if ( rc != REG_TRACK_MATCH || pos == m_TrackLast ) {
+				status = REG_CONTINUE;
+				break;
+			}
+			m_TrackLast = pos;
+			status = REG_MATCHMORE;
+		} else if ( rc == REG_TRACK_MATCH )
+			status = (pos < len ? REG_MATCHOVER : REG_MATCH);
+		else
+			continue;
+
+		if ( res != NULL ) {
+			m_TrackVal[REG_TRACK_SPOS(0)] = m_TrackTop;
+			m_TrackVal[REG_TRACK_EPOS(0)] = pos;
+
+			base = m_TrackTop;
+			for ( i = 1 ; i < m_Arg ; i++ ) {
+				n = m_TrackVal[REG_TRACK_SPOS(i)];
+				if ( n >= 0 && n < base )
+					base = n;
+			}
+
+			res->m_Data.RemoveAll();
+			for ( i = 0 ; i < m_Arg ; i++ ) {
+				if ( (n = m_TrackVal[REG_TRACK_SPOS(i)]) < 0 )
+					continue;
+				arg.m_SPos = n - base;
+				arg.m_EPos = m_TrackVal[REG_TRACK_EPOS(i)] - base;
+				arg.m_Str  = m_TrackStr.Mid(n, arg.m_EPos - arg.m_SPos);
+				arg.m_Del  = FALSE;
+				res->m_Data.Add(arg);
+			}
+
+			res->m_Str = m_TrackStr.Mid(base);
+			res->m_Idx.RemoveAll();
+			for ( i = base ; i < len ; i++ )
+				res->m_Idx.Add(m_TrackIdx[i]);
+		}
+
+		if ( status != REG_MATCHMORE ) {
+			m_TrackTop = pos;
+			m_TrackLast = (-1);
+			m_bTrackRest = (pos < len ? TRUE : FALSE);
+		}
+		break;
+	}
+
+	if ( res != NULL )
+		res->m_Status = status;
+
+	return (status == REG_NOMATCH || status == REG_CONTINUE ? FALSE : TRUE);
 }
