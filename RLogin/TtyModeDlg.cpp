@@ -971,7 +971,7 @@ void CAppColDlg::OnEditPasteAll()
 		}
 		if ( bUpdate ) {
 			for ( c = 0 ; c < m_nIndex.GetSize() ; c++ ) {
-				if ( i == m_nIndex[n] )
+				if ( i == m_nIndex[c] )
 					break;
 			}
 			if ( c >= m_nIndex.GetSize() )

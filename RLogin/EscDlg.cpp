@@ -287,7 +287,7 @@ void CEscDlg::OnOK()
 		m_pProcTab->Add(PROCTYPE_DCS, c, m_NewDcs[n]);
 	}
 
-	for ( n = 0 ; n < 4 ; n++ ) {
+	for ( n = 0 ; n < m_ParaList.GetItemCount() ; n++ ) {
 		i = (int)m_ParaList.GetItemData(n);
 		tmp = m_ParaList.GetItemText(n, 1);
 		switch(i) {

@@ -648,7 +648,9 @@ int CComSock::GetByteSec()
 	case 2: bits += 20; break;				// 2 Stop bits * 10
 	}
 
-	return (m_pComConf->dcb.BaudRate * 10 / bits);	// Byte/Sec
+	bits = m_pComConf->dcb.BaudRate * 10 / bits;	// Byte/Sec
+
+	return (bits > 0 ? bits : 1);			// used as a divisor
 }
 BOOL CComSock::SetComConf()
 {
