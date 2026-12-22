@@ -177,6 +177,8 @@ public:
 	CBuffer *GetBuf();
 	CBuffer *GetWBuf();
 	CBuffer *GetDBuf();
+	CBuffer *RefBuf();
+	CBuffer *RefWBuf();
 	void GetName(CStringA &name);
 	int GetDocCmds();
 	int Compare(int mode, CScriptValue *ptr);

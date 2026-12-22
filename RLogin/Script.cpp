@@ -161,6 +161,25 @@ CBuffer *CScriptValue::GetDBuf()
 		*this = (LPCDSTR)(*this);
 	return &m_Buf;
 }
+CBuffer *CScriptValue::RefBuf()
+{
+	// like GetBuf, but the type of the value is kept
+	if ( m_Type == VALTYPE_IDENT )
+		return ((CScriptValue *)(m_Value.m_Ptr))->RefBuf();
+	if ( m_Type == VALTYPE_STRING )
+		return &m_Buf;
+	(LPCSTR)(*this);
+	return (m_Type == VALTYPE_WSTRING || m_Type == VALTYPE_DSTRING ? &m_Work : &m_Buf);
+}
+CBuffer *CScriptValue::RefWBuf()
+{
+	if ( m_Type == VALTYPE_IDENT )
+		return ((CScriptValue *)(m_Value.m_Ptr))->RefWBuf();
+	if ( m_Type == VALTYPE_WSTRING )
+		return &m_Buf;
+	(LPCWSTR)(*this);
+	return (m_Type == VALTYPE_STRING || m_Type == VALTYPE_DSTRING ? &m_Work : &m_Buf);
+}
 void CScriptValue::GetName(CStringA &name)
 {
 	if ( m_Type == VALTYPE_IDENT )
@@ -5264,7 +5283,7 @@ int CScript::Func10(int cmd, CScriptValue &local)
 			switch(local[0].GetType()) {
 			case VALTYPE_STRING:
 				{
-					bp = local[0].GetBuf();
+					bp = local[0].RefBuf();
 					LPBYTE p = (LPBYTE)bp->GetPtr();
 					for ( n = 0 ; n < bp->GetSize() ; n++ ) {
 						if ( n > 0 && (n % 16) == 0 )
@@ -5278,7 +5297,7 @@ int CScript::Func10(int cmd, CScriptValue &local)
 				break;
 			case VALTYPE_WSTRING:
 				{
-					bp = local[0].GetWBuf();
+					bp = local[0].RefWBuf();
 					LPWORD p = (LPWORD)bp->GetPtr();
 					for ( n = 0 ; n < bp->GetSize() ; n += sizeof(WORD) ) {
 						if ( n > 0 && (n % 16) == 0 )
@@ -5483,7 +5502,7 @@ int CScript::Func09(int cmd, CScriptValue &local)
 		break;
 	case 5:		// swrite(s);
 		if ( m_pDoc->m_pSock != NULL ) {
-			CBuffer *bp = local[0].GetBuf();
+			CBuffer *bp = local[0].RefBuf();
 			m_pDoc->m_pSock->SendProtocol(bp->GetPtr(), bp->GetSize());
 		}
 		break;
@@ -5634,7 +5653,7 @@ int CScript::Func08(int cmd, CScriptValue &local)
 		break;
 	case 5:		// cwrite(s)
 		{
-			CBuffer *bp = local[0].GetBuf();
+			CBuffer *bp = local[0].RefBuf();
 			PutConsOut((LPBYTE)bp->GetPtr(), bp->GetSize());
 		}
 		break;
@@ -5856,7 +5875,7 @@ int CScript::Func07(int cmd, CScriptValue &local)
 			int dlen;
 			u_char key[EVP_MAX_MD_SIZE * 2], iv[EVP_MAX_MD_SIZE];
 			CCipher *cp = new CCipher;
-			CBuffer *bp = local[1].GetBuf();
+			CBuffer *bp = local[1].RefBuf();
 			CBuffer tmp;
 
 			tmp.Apend(bp->GetPtr(), bp->GetSize());
@@ -5888,7 +5907,7 @@ int CScript::Func07(int cmd, CScriptValue &local)
 			(*acc).GetBuf()->Clear();
 			if ( cp != NULL ) {
 				CBuffer tmp, out;
-				CBuffer *bp = local[0].GetBuf();
+				CBuffer *bp = local[0].RefBuf();
 
 				if ( cp->m_Mode == MODE_ENC ) {
 					tmp.PutBuf(bp->GetPtr(), bp->GetSize());
@@ -5945,7 +5964,7 @@ int CScript::Func06(int cmd, CScriptValue &local)
 				break;
 			case VALTYPE_STRING:
 			default:
-				iconv.IConvBuf((LPCTSTR)local[0], (LPCTSTR)local[1], local[2].GetBuf(), acc->GetBuf());
+				iconv.IConvBuf((LPCTSTR)local[0], (LPCTSTR)local[1], local[2].RefBuf(), acc->GetBuf());
 				break;
 			}
 		}
@@ -5962,7 +5981,7 @@ int CScript::Func06(int cmd, CScriptValue &local)
 				break;
 			case VALTYPE_STRING:
 			default:
-				iconv.IConvBuf((LPCTSTR)local[0], (LPCTSTR)local[1], local[2].GetBuf(), acc->GetWBuf());
+				iconv.IConvBuf((LPCTSTR)local[0], (LPCTSTR)local[1], local[2].RefBuf(), acc->GetWBuf());
 				break;
 			}
 		}
@@ -5978,7 +5997,7 @@ int CScript::Func06(int cmd, CScriptValue &local)
 				iconv.IConvBuf((LPCTSTR)local[0], (LPCTSTR)local[1], local[2].GetWBuf(), acc->GetDBuf());
 				break;
 			default:
-				iconv.IConvBuf((LPCTSTR)local[0], (LPCTSTR)local[1], local[2].GetBuf(), acc->GetDBuf());
+				iconv.IConvBuf((LPCTSTR)local[0], (LPCTSTR)local[1], local[2].RefBuf(), acc->GetDBuf());
 				break;
 			}
 		}
@@ -5993,7 +6012,7 @@ int CScript::Func06(int cmd, CScriptValue &local)
 			const EVP_MD *md = NULL;
 			u_char digest[EVP_MAX_MD_SIZE];
 
-			bp = local[0].GetBuf();
+			bp = local[0].RefBuf();
 			switch(cmd) {
 			case 3: md = EVP_md5(); break;
 			case 4: md = EVP_sha1(); break;
@@ -6014,7 +6033,7 @@ int CScript::Func06(int cmd, CScriptValue &local)
 		break;
 
 	case 7:	// base64e(s)
-		bp = local[0].GetBuf();
+		bp = local[0].RefBuf();
 		acc->m_Type = VALTYPE_TSTRING;
 		acc->m_Buf.Base64Encode(bp->GetPtr(), bp->GetSize());
 		break;
@@ -6023,7 +6042,7 @@ int CScript::Func06(int cmd, CScriptValue &local)
 		acc->m_Buf.Base64Decode((LPCTSTR)local[0]);
 		break;
 	case 9:	// quotede(s)
-		bp = local[0].GetBuf();
+		bp = local[0].RefBuf();
 		acc->m_Type = VALTYPE_TSTRING;
 		acc->m_Buf.QuotedEncode(bp->GetPtr(), bp->GetSize());
 		break;
@@ -6032,7 +6051,7 @@ int CScript::Func06(int cmd, CScriptValue &local)
 		acc->m_Buf.QuotedDecode((LPCTSTR)local[0]);
 		break;
 	case 11:	// base16e(s)
-		bp = local[0].GetBuf();
+		bp = local[0].RefBuf();
 		acc->m_Type = VALTYPE_TSTRING;
 		acc->m_Buf.Base16Encode(bp->GetPtr(), bp->GetSize());
 		break;
@@ -6062,7 +6081,7 @@ int CScript::Func06(int cmd, CScriptValue &local)
 	case 15:	// escstr(s)
 		{
 			int n;
-			CBuffer *bp = local[0].GetWBuf();
+			CBuffer *bp = local[0].RefWBuf();
 			LPCWSTR p = (LPCWSTR)(bp->GetPtr());
 			int len = bp->GetSize() / sizeof(WCHAR);
 			CStringW str;
@@ -6324,7 +6343,7 @@ int CScript::Func03(int cmd, CScriptValue &local)
 		break;
 	case 3:		// fwrite(b, f)
 		if ( local[1].GetPtrType() != PTRTYPE_NONE ) {
-			CBuffer *bp = local[0].GetBuf();
+			CBuffer *bp = local[0].RefBuf();
 			(*acc) = (int)fwrite(bp->GetPtr(), 1, bp->GetSize(), (FILE *)(void *)local[1]);
 		} else
 			throw _T("fwrite not (f|p)open ptr");
