@@ -3672,6 +3672,7 @@ BOOL CGrapWnd::LoadMemory(LPBYTE lpBuf, int len, CImage &image)
 
 	if ( ::CreateStreamOnHGlobal(hGLB, TRUE, &pStm) != S_OK )
 		goto ENDOF;
+	hGLB = NULL;	// freed by pStm->Release()
 
 	if ( SUCCEEDED(image.Load(pStm)) )
 		ret = TRUE;

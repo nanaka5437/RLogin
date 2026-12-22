@@ -4319,6 +4319,7 @@ BOOL CBmpFile::LoadFile(LPCTSTR filename)
 
 	if ( ::CreateStreamOnHGlobal(hGLB, TRUE, &pStm) != S_OK )
 		goto ERROF;
+	hGLB = NULL;	// freed by pStm->Release()
 
 	if ( FAILED(m_Image.Load(pStm)) )
 		goto ERROF;
