@@ -139,7 +139,7 @@ public:
 	int			m_SPos;
 	int			m_EPos;
 	CStringD	m_Str;
-	BOOL		m_Del;
+	BOOL		m_Del;				// did not take part in the match
 
 	const CRegExArg & operator = (CRegExArg &data);
 	CRegExArg(void);

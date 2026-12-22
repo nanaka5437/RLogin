@@ -392,10 +392,8 @@ const CRegExArg & CRegExArg::operator = (CRegExArg &data)
 const CRegExRes & CRegExRes::operator = (CRegExRes &data)
 {
 	m_Data.RemoveAll();
-	for ( int n = 0 ; n < data.GetSize() ; n++ ) {
-		if ( !data.m_Data[n].m_Del )
-			m_Data.Add(data.m_Data[n]);
-	}
+	for ( int n = 0 ; n < data.GetSize() ; n++ )
+		m_Data.Add(data.m_Data[n]);
 	m_Idx = data.m_Idx;
 	m_Str = data.m_Str;
 	return *this;
@@ -2125,13 +2123,20 @@ BOOL CRegEx::MatchNext(CRegExRes *res)
 				last++;
 
 			res->m_Data.RemoveAll();
-			for ( i = 0 ; i < m_Arg ; i++ ) {
-				if ( (n = m_TrackVal[REG_TRACK_SPOS(i)]) < 0 )
-					continue;
-				arg.m_SPos = n - base;
-				arg.m_EPos = m_TrackVal[REG_TRACK_EPOS(i)] - base;
-				arg.m_Str  = m_TrackStr.Mid(n, arg.m_EPos - arg.m_SPos);
-				arg.m_Del  = FALSE;
+			for ( i = 0 ; i <= (int)m_CapArg.GetSize() ; i++ ) {
+				int cap = (i == 0 ? 0 : (int)m_CapArg[i - 1]);
+
+				if ( (n = m_TrackVal[REG_TRACK_SPOS(cap)]) < 0 ) {
+					// The group did not take part, but it keeps its number
+					arg.m_SPos = arg.m_EPos = 0;
+					arg.m_Str.Empty();
+					arg.m_Del = TRUE;
+				} else {
+					arg.m_SPos = n - base;
+					arg.m_EPos = m_TrackVal[REG_TRACK_EPOS(cap)] - base;
+					arg.m_Str  = m_TrackStr.Mid(n, arg.m_EPos - arg.m_SPos);
+					arg.m_Del  = FALSE;
+				}
 				res->m_Data.Add(arg);
 			}
 
