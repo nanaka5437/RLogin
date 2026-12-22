@@ -70,6 +70,7 @@ BOOL CStatusDlg::OnInitDialog()
 	if ( (pWnd = GetDlgItem(IDC_EDIT1)) != NULL && m_StatusFont.CreatePointFont(MulDiv(m_FontSize * 10, m_NowDpi.cy, SYSTEM_DPI_Y), _T("Consolas")) )
 		pWnd->SetFont(&m_StatusFont);
 
+	m_StatusWnd.SetLimitText(0);
 	m_StatusWnd.SetWindowText(m_StatusText);
 
 	if ( m_bEdit )
@@ -97,7 +98,7 @@ void CStatusDlg::OnSize(UINT nType, int cx, int cy)
 
 LPCTSTR CStatusDlg::GetStatusText()
 {
-	if ( m_bEdit && m_StatusWnd.GetModify() )
+	if ( m_StatusWnd.GetSafeHwnd() != NULL )
 		m_StatusWnd.GetWindowText(m_StatusText);
 
 	return m_StatusText;
@@ -111,7 +112,8 @@ void CStatusDlg::SetStatusText(LPCTSTR status)
 
 void CStatusDlg::AddStatusText(LPCTSTR status)
 {
-	if ( _tcslen(status) < 8 ) {
+	// a read only edit box ignores WM_CHAR
+	if ( m_bEdit && _tcslen(status) < 8 ) {
 		for ( ; *status != _T('\0') ; status++ ) {
 			if ( *status == _T('\t') ) 
 				m_StatusWnd.ReplaceSel(_T("\t"));
@@ -291,7 +293,7 @@ void CStatusDlg::OnFilePrint()
 			str += *p;
 			sz = dc.GetTabbedTextExtent(str, 0, NULL);
 
-			if ( (rect.left + sz.cx) > frame.right ) {
+			if ( (rect.left + sz.cx) > frame.right && str.GetLength() > 1 ) {
 				bPrint = TRUE;
 				str.Delete(str.GetLength() - 1, 1);
 				p--;
@@ -330,6 +332,16 @@ void CStatusDlg::OnFilePrint()
 		}
 	}
 
+	if ( !str.IsEmpty() ) {		// last line without a line end
+		if ( rect.bottom > frame.bottom ) {
+			dc.EndPage();
+			dc.StartPage();
+
+			rect.top = frame.top;
+		}
+		dc.TabbedTextOut(rect.left, rect.top, str, 0, NULL, 0);
+	}
+
 	dc.EndPage();
 	dc.EndDoc();
 	dc.SelectObject(pOldFont);
@@ -345,7 +357,7 @@ LRESULT CStatusDlg::OnDpiChanged(WPARAM wParam, LPARAM lParam)
 	if ( (pWnd = GetDlgItem(IDC_EDIT1)) != NULL ) {
 		if ( m_StatusFont.GetSafeHandle() != NULL )
 			m_StatusFont.DeleteObject();
-		if ( m_StatusFont.CreatePointFont(MulDiv(9 * 10, m_NowDpi.cy, SYSTEM_DPI_Y), _T("Consolas")) )
+		if ( m_StatusFont.CreatePointFont(MulDiv(m_FontSize * 10, m_NowDpi.cy, SYSTEM_DPI_Y), _T("Consolas")) )
 			pWnd->SetFont(&m_StatusFont);
 	}
 
