@@ -2010,13 +2010,24 @@ void CServerSelect::OnLButtonUp(UINT nFlags, CPoint point)
 			InitEntry(INIT_CALL_UPDATE);
 
 		} else if ( (n = m_List.ItemHitTest(po)) >= 0 ) {
+			int a;
+			BOOL bAfter = FALSE;
+			CDWordArray move;
+
 			for ( i = 0 ; i < m_List.GetItemCount() ; i++ ) {
-				if ( m_List.GetItemState(i, LVIS_SELECTED) != 0 ) {
-					if ( i > n )
-						m_List.MoveItemText(i, n++);
-					else if ( i < n )
-						m_List.MoveItemText(i--, n);
-				}
+				if ( m_List.GetItemState(i, LVIS_SELECTED) != 0 && (int)m_List.GetItemData(i) >= 0 )
+					move.Add((DWORD)m_List.GetItemData(i));
+			}
+
+			// the first one takes the row n, the others follow it
+			for ( a = 0 ; a < move.GetSize() ; a++ ) {
+				if ( (i = m_List.GetParamItem((int)move[a])) < 0 )
+					continue;
+				if ( i > n )
+					m_List.MoveItemText(i, bAfter ? ++n : n);
+				else if ( i < n )
+					m_List.MoveItemText(i, n);
+				bAfter = TRUE;
 			}
 
 			UpdateListIndex();
