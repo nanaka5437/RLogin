@@ -261,6 +261,29 @@ BOOL CTermPage::OnApply()
 
 	m_pSheet->m_pTextRam->m_ProcTab = m_ProcTab;
 
+	// TO_DECNKM == TO_RLPNAM, the unchanged one follows the changed one
+	int nkm = (-1), pnam = (-1);
+
+	for ( i = 0 ; i < m_OptList.GetItemCount() ; i++ ) {
+		n = (int)m_OptList.GetItemData(i);
+		if ( OptListTab[n].num == TO_DECNKM )
+			nkm = i;
+		else if ( OptListTab[n].num == TO_RLPNAM )
+			pnam = i;
+	}
+
+	if ( nkm >= 0 && pnam >= 0 ) {
+		BOOL bNkm  = m_OptList.GetLVCheck(nkm)  ? TRUE : FALSE;
+		BOOL bPnam = m_OptList.GetLVCheck(pnam) ? TRUE : FALSE;
+		BOOL bNkmMod  = (bNkm  != m_pSheet->m_pTextRam->IsOptEnable(TO_DECNKM)) ? TRUE : FALSE;
+		BOOL bPnamMod = (bPnam != m_pSheet->m_pTextRam->IsOptEnable(TO_RLPNAM)) ? TRUE : FALSE;
+
+		if ( bNkmMod && !bPnamMod )
+			m_OptList.SetLVCheck(pnam, bNkm);
+		else if ( bPnamMod && !bNkmMod )
+			m_OptList.SetLVCheck(nkm, bPnam);
+	}
+
 	for ( i = 0 ; i < m_OptList.GetItemCount() ; i++ ) {
 		n = (int)m_OptList.GetItemData(i);
 
