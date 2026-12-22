@@ -491,10 +491,10 @@ void CTermPage::OnEditPaste()
 						num -= 1620;
 					else if ( num >= 1000 && num <= 1079 )				// XTerm Option			300-379 -> 1000-1079
 						num -= 700;
-					else if ( num < 0 && num > 199 )					// DEC Terminal Option	0-199 -> 0-199
+					else if ( num < 0 || num > 199 )					// DEC Terminal Option	0-199 -> 0-199
 						num = (-1);
 				} else {
-					if ( (num = _tstoi(s)) >= 0 || num <= 99 )			// ANSI Screen Option	200-299 -> 0-99
+					if ( (num = _tstoi(s)) >= 0 && num <= 99 )			// ANSI Screen Option	200-299 -> 0-99
 						num += 200;
 					else
 						num = (-1);
