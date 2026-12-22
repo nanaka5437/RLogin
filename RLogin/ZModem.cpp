@@ -327,7 +327,7 @@ int CZModem::XUpLoad()
 		goto CANRET;
 
     if ( (fp = _tfopen(m_PathName, _T("rb"))) == NULL ) {
-		::ThreadMessageBox(_T("XUpload '%s'\n%s"), m_PathName, CStringLoad(IDE_FILEOPENERROR));
+		ErrorMessage(_T("XUpload '%s'\n%s"), m_PathName, CStringLoad(IDE_FILEOPENERROR));
 		goto CANRET;
 	}
 
@@ -339,7 +339,8 @@ int CZModem::XUpLoad()
     UpDownInit(file_size);
 
 	while ( Bufferd_ReceiveSize() > 1 ) {
-		ch = Bufferd_Receive(0);
+		if ( (ch = Bufferd_Receive(0)) < 0 )
+			break;
 
 		if ( ch == WANTCRC )
             crcopt = TRUE;
@@ -419,7 +420,7 @@ int CZModem::XDownLoad()
 		goto CANRET;
 
 	if ( (fp = _tfopen(m_PathName, _T("wb"))) == NULL ) {
-		::ThreadMessageBox(_T("XDownload '%s'\n%s"), m_PathName, CStringLoad(IDE_FILEOPENERROR));
+		ErrorMessage(_T("XDownload '%s'\n%s"), m_PathName, CStringLoad(IDE_FILEOPENERROR));
 		goto CANRET;
 	}
 
@@ -509,7 +510,7 @@ int CZModem::YUpLoad()
 		goto CANRET;
 
     if ( (fp = _tfopen(m_PathName, _T("rb"))) == NULL ) {
-		::ThreadMessageBox(_T("YUpLoad '%s'\n%s"), m_PathName, CStringLoad(IDE_FILEOPENERROR));
+		ErrorMessage(_T("YUpLoad '%s'\n%s"), m_PathName, CStringLoad(IDE_FILEOPENERROR));
 		goto CANRET;
 	}
 
@@ -676,7 +677,7 @@ RELOAD:
 		goto CANRET;
 
 	if ( (fp = _tfopen(m_PathName, _T("wb"))) == NULL ) {
-		::ThreadMessageBox(_T("YDownLoad '%s'\n%s"), m_PathName, CStringLoad(IDE_FILEOPENERROR));
+		ErrorMessage(_T("YDownLoad '%s'\n%s"), m_PathName, CStringLoad(IDE_FILEOPENERROR));
 		goto CANRET;
 	}
 
@@ -791,7 +792,7 @@ NEXTFILE:
 	}
 
     if ( (fp = _tfopen(m_PathName, _T("rb"))) == NULL ) {
-		::ThreadMessageBox(_T("ZUpLoad '%s'\n%s"), m_PathName, CStringLoad(IDE_FILEOPENERROR));
+		ErrorMessage(_T("ZUpLoad '%s'\n%s"), m_PathName, CStringLoad(IDE_FILEOPENERROR));
 		return ERR;
 	}
 
@@ -836,8 +837,10 @@ NEXTFILE:
 				goto ERRRET;
 			if ( Rxpos == 0 )
 				Rxpos = fileSize;
-			for ( sz = 0 ; sz < Rxpos && (c = fgetc(fp)) != EOF ; sz++ )
+			for ( sz = 0 ; sz < Rxpos && !AbortCheck() && (c = fgetc(fp)) != EOF ; sz++ )
 				crc = UPDC32(c, crc);
+			if ( AbortCheck() )
+				goto ERRRET;
 			clearerr(fp);
 			crc = ~crc;
 			ZSetLongHeader(crc);
@@ -886,6 +889,8 @@ NEXTFILE:
 			while ( Bufferd_ReceiveSize() > 0 ) {
 				if ( (c = Bufferd_Receive(1)) == CAN || c == ZPAD )
 					goto HDRCHECK;
+				else if ( c < 0 )		// aborted, the data is never consumed
+					break;
 				else if ( c == XOFF || c == (XOFF|0200) )
 					Bufferd_Receive(100);		// want XON
 				
@@ -1008,7 +1013,7 @@ int CZModem::ZDownFile()
 
 	if ( (fp = _tfopen(m_PathName, _T("rb+"))) != NULL ) {
 		crc = 0xFFFFFFFFL;
-		for ( ; (c = fgetc(fp)) != EOF ; Txpos++ )
+		for ( ; !AbortCheck() && (c = fgetc(fp)) != EOF ; Txpos++ )
 			crc = UPDC32(c, crc);
 		crc = ~crc;
 		clearerr(fp);
@@ -1017,7 +1022,12 @@ int CZModem::ZDownFile()
 		ZSetLongHeader(Txpos);
 		ZSendHexHeader(4, ZCRC, Txhdr);
 
-		if ( ZReceiveHeader(Rxhdr, 0) != ZCRC || (DWORD)crc != (DWORD)Rxpos ) {
+		c = ZReceiveHeader(Rxhdr, 0);
+
+		if ( AbortCheck() )		// keep the existing file
+			goto ERRRET;
+
+		if ( c != ZCRC || (DWORD)crc != (DWORD)Rxpos ) {
 			fclose(fp);
 			fp = NULL;
 			Txpos = 0;
@@ -1030,7 +1040,7 @@ int CZModem::ZDownFile()
 	}
 	
 	if ( fp == NULL && (fp = _tfopen(m_PathName, _T("wb"))) == NULL ) {
-		::ThreadMessageBox(_T("ZDownLoad '%s'\n%s"), m_PathName, CStringLoad(IDE_FILEOPENERROR));
+		ErrorMessage(_T("ZDownLoad '%s'\n%s"), m_PathName, CStringLoad(IDE_FILEOPENERROR));
 		goto ERRRET;
 	}
 
