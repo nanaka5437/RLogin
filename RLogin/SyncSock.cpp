@@ -253,6 +253,10 @@ void CSyncSock::CommandProc(int cmd)
 		((CMainFrame *)m_pMainWnd)->DelThreadMsg(this);
 		m_pDoc->m_pSock->SetRecvSyncMode(FALSE);
 
+		if ( m_MultiFile )		// rest of the files selected in the dialog
+			m_ResvPath.RemoveAll();
+		m_MultiFile = FALSE;
+
 		if ( m_ResvDoit && !m_AbortFlag && !m_ResvPath.IsEmpty() )
 			m_pDoc->DoDropFile();
 		m_ResvDoit = FALSE;
@@ -418,6 +422,7 @@ void CSyncSock::DoAbort(BOOL bClose)
 
 	if ( !m_ResvPath.IsEmpty() )
 		m_ResvPath.RemoveAll();
+	m_MultiFile = FALSE;
 
 	if ( m_pDoc != NULL )
 		m_pDoc->SetSleepReq(SLEEPSTAT_ENABLE);
