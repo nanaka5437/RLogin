@@ -1284,7 +1284,7 @@ int CGrapWnd::GetColor(LPCSTR &p, COLORREF &rgb)
 			if ( isdigit(*p) ) {
 				n = GetDigit(p, 0);
 				if ( n < 0 ) n = 0; else if ( n > 100 ) n = 100;
-				RGB(GetRValue(rgb), GetGValue(rgb), n * 255 / 100);
+				rgb = RGB(GetRValue(rgb), GetGValue(rgb), n * 255 / 100);
 			} else
 				rgb = XRGB(20, 20, 80);
 			break;
