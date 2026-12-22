@@ -1821,7 +1821,8 @@ int CSFtp::RemoteDataReadRes(int type, CBuffer *bp, class CCmdQue *pQue)
 		return FALSE;
 	}
 
-	if ( (n = bp->Get32Bit()) != pQue->m_Len || pOwner->m_hFile == INVALID_HANDLE_VALUE )
+	n = bp->Get32Bit();
+	if ( n < 0 || n > pQue->m_Len || n > bp->GetSize() || (n == 0 && pQue->m_Len > 0) || pOwner->m_hFile == INVALID_HANDLE_VALUE )
 		goto WRITEERR;
 
 	if ( !m_WriteOverLap.SeekWriteFile(pOwner->m_hFile, bp->GetPtr(), n, pQue->m_Offset) ) {
@@ -1831,6 +1832,14 @@ int CSFtp::RemoteDataReadRes(int type, CBuffer *bp, class CCmdQue *pQue)
 
 	if ( pOwner == pQue )
 		SetPosProg(pQue->m_Offset + n);
+
+	if ( n < pQue->m_Len ) {	// short read, request the rest
+		pQue->m_Offset += n;
+		pQue->m_Len    -= n;
+		RemoteMakePacket(pQue, SSH2_FXP_READ);
+		SendCommand(pQue, &CSFtp::RemoteDataReadRes, SENDCMD_NOWAIT);
+		return FALSE;
+	}
 
 	pQue->m_Offset = pOwner->m_NextOfs;
 	pQue->m_Len = (pOwner->m_FileNode[0].HaveSize() && (pOwner->m_Size - pQue->m_Offset) <= SSH2_FX_TRANSBUFLEN ? (int)(pOwner->m_Size - pQue->m_Offset) : SSH2_FX_TRANSBUFLEN);
@@ -1900,6 +1909,8 @@ int CSFtp::RemoteOpenReadRes(int type, CBuffer *bp, class CCmdQue *pQue)
 	pQue->m_pOwner = NULL;
 	pQue->m_Max = 1;
 	pQue->m_Size = (pQue->m_FileNode[0].HaveSize() ? pQue->m_FileNode[0].m_size : 0);
+	if ( pQue->m_Size < pQue->m_NextOfs )
+		pQue->m_Size = pQue->m_NextOfs;
 	pQue->m_Offset = pQue->m_NextOfs;
 	pQue->m_Len = (pQue->m_FileNode[0].HaveSize() && (pQue->m_Size - pQue->m_Offset) <= SSH2_FX_TRANSBUFLEN ? (int)(pQue->m_Size - pQue->m_Offset) : SSH2_FX_TRANSBUFLEN);
 
@@ -2048,6 +2059,12 @@ int CSFtp::RemoteDataMemReadRes(int type, CBuffer *bp, class CCmdQue *pQue)
 	}
 
 	n = bp->Get32Bit();
+	if ( n <= 0 || n > bp->GetSize() ) {
+		pQue->m_Len = (-1);
+		RemoteMakePacket(pQue, SSH2_FXP_CLOSE);
+		SendCommand(pQue, &CSFtp::RemoteCloseMemReadRes, SENDCMD_NOWAIT);
+		return FALSE;
+	}
 	pQue->m_MemData.Apend(bp->GetPtr(), n);
 
 	pQue->m_Offset += n;
