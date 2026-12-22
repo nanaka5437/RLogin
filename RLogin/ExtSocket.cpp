@@ -53,6 +53,7 @@ CExtSocket::CExtSocket(class CRLoginDoc *pDoc)
 	m_SSL_pCtx  = NULL;
 	m_SSL_pSock = NULL;
 	m_SSL_keep  = FALSE;
+	m_SSL_bHostCheck = FALSE;
 
 	m_bConnect = FALSE;
 
@@ -1031,19 +1032,25 @@ BOOL CExtSocket::SSLInit()
 			return FALSE;
 	}
 
+	m_SSL_bHostCheck = FALSE;
+
 	if ( !m_RealHostAddr.IsEmpty() ) {
 		CString host;
 		PunyCodeAdress(m_RealHostAddr, host);
 		if ( host.GetLength() >= 2 && host[0] == _T('[') && host[host.GetLength() - 1] == _T(']') )
 			host = host.Mid(1, host.GetLength() - 2);
+		else if ( host.GetLength() >= 2 && host[host.GetLength() - 1] == _T('.') )
+			host = host.Left(host.GetLength() - 1);		// FQDN "example.com."
 		CStringA hostA = TstrToMbs(host);
 		if ( !hostA.IsEmpty() ) {
 			X509_VERIFY_PARAM *param = SSL_get0_param(m_SSL_pSock);
 			if ( param != NULL && X509_VERIFY_PARAM_set1_ip_asc(param, (LPCSTR)hostA) == 1 ) {
 				// Literal IP address verification configured
+				m_SSL_bHostCheck = TRUE;
 			} else {
 				SSL_set_tlsext_host_name(m_SSL_pSock, (LPCSTR)hostA);
-				SSL_set1_host(m_SSL_pSock, (LPCSTR)hostA);
+				if ( SSL_set1_host(m_SSL_pSock, (LPCSTR)hostA) == 1 )
+					m_SSL_bHostCheck = TRUE;
 			}
 		}
 	}
@@ -1071,6 +1078,10 @@ int CExtSocket::SSLCheck()
 
 	cert   = SSL_get_peer_certificate(m_SSL_pSock);
 	result = SSL_get_verify_result(m_SSL_pSock);
+
+	// The host name could not be set for verification, so it was not compared
+	if ( result == X509_V_OK && !m_SSL_bHostCheck )
+		result = X509_V_ERR_HOSTNAME_MISMATCH;
 
 	m_SSL_Msg.Empty();
 
