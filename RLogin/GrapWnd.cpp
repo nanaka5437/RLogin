@@ -2056,6 +2056,8 @@ int CGrapWnd::ParseNumber(LPCSTR &p, int cmd, int num)
 		// S(M<num>)	Output mapping values
 		if ( (m_ActMap = val) > 15 )
 			m_ActMap = 15;
+		else if ( m_ActMap < 0 )
+			m_ActMap = 0;
 		break;
 	case ('S' << 8) | 'I':
 		// S(I<n>) 0 Background intensity (monochrome) Selects output map location <n> for the background.
