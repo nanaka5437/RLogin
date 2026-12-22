@@ -213,6 +213,7 @@ BOOL CAnyPastDlg::OnInitDialog()
 		m_EditText = CtrlStr(m_EditText, TRUE);
 	}
 
+	m_EditWnd.SetLimitText(0);
 	m_EditWnd.SetWindowText(m_EditText);
 	CtrlCount();
 
