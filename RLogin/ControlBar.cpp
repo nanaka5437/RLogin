@@ -1215,7 +1215,7 @@ CSize CTabDlgBar::CalcFixedLayout(BOOL bStretch, BOOL bHorz)
 		pMain->GetClientRect(MainRect);
 
 		if ( m_InitSize.cx <= 0 )
-			m_InitSize.cx = MainRect.Height() * ::AfxGetApp()->GetProfileInt(_T("TabDlgBar"), _T("IntWidth"),  20) / 100;
+			m_InitSize.cx = MainRect.Width() * ::AfxGetApp()->GetProfileInt(_T("TabDlgBar"), _T("IntWidth"),  20) / 100;
 
 		if ( m_InitSize.cy <= 0 )
 			m_InitSize.cy = MainRect.Height() * ::AfxGetApp()->GetProfileInt(_T("TabDlgBar"), _T("IntHeight"), 20) / 100;
@@ -1828,6 +1828,8 @@ void CTabDlgBar::TrackLoop(CPoint ptScrn, int idx, CWnd *pMoveWnd, int nImage)
 							m_TabCtrl.DeleteItem(idx);
 							tci.mask = TCIF_PARAM | TCIF_TEXT | TCIF_IMAGE;
 							m_TabCtrl.InsertItem(hit, &tci);
+							if ( (CWnd *)tci.lParam == m_pShowWnd )
+								m_TabCtrl.SetCurSel(hit);
 
 							idx = hit;
 
