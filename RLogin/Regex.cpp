@@ -788,9 +788,19 @@ void CRegEx::CompileReverse(CRegExNode *rp)
 
 	CompileReverse(rp->m_Left);
 }
+CRegExNode *CRegEx::AddRange(CRegExNode *tp, enum RegCmdType type, DCHAR sch, DCHAR ech)
+{
+	tp->m_Right = AllocNode(type);
+	tp = tp->m_Right;
+	tp->m_SChar = sch;
+	tp->m_EChar = ech;
+	return tp;
+}
 CRegExNode *CRegEx::CompileRange(CRegExNode *rp)
 {
-	DCHAR ch;
+	int n, top;
+	BOOL bExt;
+	DCHAR ch, ext;
 	enum RegCmdType type = RGE_RANGECHAR;
 	int count = 0;
 	CRegExNode tmp, *tp, *np, *ap, *bp = NULL;
@@ -812,9 +822,41 @@ CRegExNode *CRegEx::CompileRange(CRegExNode *rp)
 				break;
 			// -(a)-[n]-+
 			//   +--[n]-(b)-
+			ext = ch;
 			ap = AllocNode(RGE_BRANCHES);
 			ap->m_Right = tmp.m_Left;
 			if ( (np = CompileExtChar(ch, ap)) != NULL ) {
+				// One character belongs to the list of this class
+				if ( ext == L'd' || ext == L'D' || ext == L's' || ext == L'S' || ext == L'h' || ext == L'H' || ext == L'w' || ext == L'W' ) {
+					// Beyond ASCII all or none of them
+					for ( n = 0, top = (-1) ; n <= 0x80 ; n++ ) {
+						bExt = TrackCheckChar(np, (DCHAR)n, 0);
+						if ( bExt && top < 0 )
+							top = n;
+						if ( top >= 0 && (!bExt || n == 0x80) ) {
+							ch = (bExt ? (REGSPCHAR_LINETOP - 1) : (DCHAR)(n - 1));
+							tp = AddRange(tp, type, (DCHAR)top, ch);
+							count++;
+							if ( (DCHAR)top < nch )
+								nch = (DCHAR)top;
+							if ( ch > mch )
+								mch = ch;
+							top = (-1);
+						}
+					}
+					FreeNode(ap);
+					continue;
+				} else if ( np == ap->m_Left && np->m_Type == RGE_RANGECHAR && np->m_Right == NULL ) {
+					ch = np->m_SChar;
+					tp = AddRange(tp, type, ch, ch);
+					count++;
+					if ( ch < nch )
+						nch = ch;
+					if ( ch > mch )
+						mch = ch;
+					FreeNode(ap);
+					continue;
+				}
 				if ( bp == NULL )
 					bp = AllocNode(RGE_BRANCHES);
 				np->m_Left = bp;
@@ -898,8 +940,11 @@ CRegExNode *CRegEx::CompileRange(CRegExNode *rp)
 		// -(a)-[t]-+
 		//   +--[n]-(b)-
 		if ( tmp.m_Right != NULL ) {
-			tmp.m_Left->m_Left = tmp.m_Right;
+			ap = AllocNode(RGE_BRANCHES);
+			ap->m_Right = tmp.m_Left;
+			ap->m_Left = tmp.m_Right;
 			tmp.m_Right->m_Left = bp;
+			tmp.m_Left = ap;
 		}
 		rp->m_Left = tmp.m_Left;
 		rp = bp;
