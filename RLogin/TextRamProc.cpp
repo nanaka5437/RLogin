@@ -6596,15 +6596,22 @@ void CTextRam::fc_DECSLRM(DWORD ch)
 	// CSI s	DECSLRM Set left and right margins
 	// Sets left margin to Pn1, right margin to Pn2
 
-	if ( (m_LeftX  = GetAnsiPara(0, 1, 1) - 1) < 0 )
-		m_LeftX = 0;
-	else if ( m_LeftX >= m_Cols )
-		m_LeftX = m_Cols - 1;
+	int left, right;
 
-	if ( (m_RightX = GetAnsiPara(1, m_Cols, 1) - 1 + 1) < m_LeftX )
-		m_RightX = m_LeftX + 1;
-	else if ( m_RightX > m_Cols )
-		m_RightX = m_Cols;
+	if ( (left = GetAnsiPara(0, 1, 1) - 1) < 0 )
+		left = 0;
+
+	if ( (right = GetAnsiPara(1, m_Cols, 1)) > m_Cols )
+		right = m_Cols;
+
+	// at least 2 columns
+	if ( left >= (right - 1) ) {
+		fc_POP(ch);
+		return;
+	}
+
+	m_LeftX  = left;
+	m_RightX = right;
 
 	if ( IsOptEnable(TO_DECOM) )
 		LOCATE(GetLeftMargin(), GetTopMargin());

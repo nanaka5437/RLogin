@@ -9120,7 +9120,7 @@ void CTextRam::SizeGrapWnd(class CGrapWnd *pWnd, int cx, int cy, BOOL bAspect, B
 			GetMargin(MARCHK_NONE);
 
 			if ( (t = m_Margin.right - m_CurX) <= 0 )
-				t = m_Lines - m_CurX;
+				t = m_Cols - m_CurX;
 
 			if ( (n = fw * t) < dx ) {
 				// zoom out
@@ -11052,7 +11052,7 @@ void CTextRam::SETSAVERAM(CTextSave *pSave)
 	if ( (m_TopY = pSave->m_TopY) >= m_Lines ) m_TopY = m_Lines - 1;
 	if ( (m_BtmY = pSave->m_BtmY) > m_Lines || pSave->m_BtmY == pSave->m_Lines )  m_BtmY = m_Lines;
 
-	if ( (m_LeftX  = pSave->m_LeftX) >= m_Cols ) m_LeftX  = m_Lines - 1;
+	if ( (m_LeftX  = pSave->m_LeftX) >= m_Cols ) m_LeftX  = m_Cols - 1;
 	if ( (m_RightX = pSave->m_RightX) > m_Cols ) m_RightX = m_Cols;
 
 	m_DoWarp   = pSave->m_DoWarp;
