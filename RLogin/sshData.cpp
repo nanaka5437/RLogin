@@ -4517,6 +4517,8 @@ int CIdKey::LoadOpenSshKey(FILE *fp, LPCTSTR pass)
 		m_LoadMsg.Format(_T("%s(%d) %32.32s..."), pubkey.GetName(), pubkey.GetSize(), (LPCTSTR)line);
 
 		len = body.Get32Bit();				// size of encrypted key blob
+		if ( len <= 0 || len > body.GetSize() )
+			throw _T("key blob size error");
 
 		keylen = cip.GetKeyLen(MbsToTstr(encname));
 		ivlen  = cip.GetBlockSize(MbsToTstr(encname));
@@ -5191,6 +5193,10 @@ int CIdKey::LoadPuttyKey(FILE *fp, LPCTSTR pass)
 				tmp.Apend((LPBYTE)(LPCSTR)mbs, mbs.GetLength());
 				salt.Base16Decode(argon2Salt);
 
+				// RFC 9106 3.1
+				if ( argon2Passes < 1 || argon2Parallelism < 1 || argon2Parallelism > 0xFFFFFF || argon2Memory < (8 * argon2Parallelism) )
+					throw _T("Argon2 parameter error");
+
 				argon2(i, argon2Memory, argon2Passes, argon2Parallelism, &tmp, &salt, &empty, &empty, key, keylen + ivlen + maclen);
 				md_mac = EVP_sha256();
 				break;
@@ -5216,7 +5222,7 @@ int CIdKey::LoadPuttyKey(FILE *fp, LPCTSTR pass)
 			len = HMAC_digest(md_mac, key + keylen + ivlen, maclen, tmp.GetPtr(), tmp.GetSize(), hash, sizeof(hash));
 			salt.Base16Decode(private_mac);
 
-			if ( memcmp(hash, salt.GetPtr(), len) != 0 )
+			if ( len == 0 || salt.GetSize() != (int)len || memcmp(hash, salt.GetPtr(), len) != 0 )
 				throw _T("Private Mac error");
 
 		} else
