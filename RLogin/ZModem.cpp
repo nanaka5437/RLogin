@@ -830,10 +830,21 @@ int CZModem::ZUpFile()
 	int winCount = 1;
 	int nakCount = 0;
 	int toutFlag = FALSE;
+	int errCount = 0;
+	BOOL sendData;
+	ULONGLONG fileTick = 0;
 	struct _stati64 st;
 	CStringA opt;
 
 NEXTFILE:
+	sendStat = 1;
+	recvStat = 0;
+	ackCount = 0;
+	winCount = 1;
+	nakCount = 0;
+	errCount = 0;
+	toutFlag = FALSE;
+	sendData = FALSE;
 
 	if ( !CheckFileName(CHKFILENAME_OPEN | CHKFILENAME_MULTI, "") )
 		return ERR;
@@ -882,6 +893,7 @@ NEXTFILE:
 				ZSendData(txbuf, n, ZCRCW);
 			}
 
+			fileTick = GetTickCount64();
 			sendStat = 0;
 			recvStat = 0;
 			break;
@@ -905,6 +917,7 @@ NEXTFILE:
 			break;
 
 		case 3:
+			sendData = TRUE;
 			ZSetLongHeader(Txpos);
 			ZSendBinHeader(4, ZDATA, Txhdr);
 			// no break
@@ -974,10 +987,13 @@ NEXTFILE:
 				UpDownClose();
 				if ( m_ResvPath.IsEmpty() )
 					return FALSE;
-				sendStat = 1;
-				recvStat = 0;
 				goto NEXTFILE;
 			}
+
+			// sent before the file header has arrived. Two headers give two answers,
+			// the second one would be taken for the next file
+			if ( !sendData && (GetTickCount64() - fileTick) < 1000 )
+				break;
 
 			winCount = 1;
 			ackCount = 0;
@@ -986,11 +1002,23 @@ NEXTFILE:
 			break;
 
 		case ZNAK:
-		case ZSKIP:
-			ZDispError("ZUpload Got NAK/SKIP");
+			if ( !sendData ) {
+				if ( ++nakCount > 4 )
+					goto ERRRET;
+				sendStat = 1;
+				break;
+			}
+			ZDispError("ZUpload Got NAK");
 			fclose(fp);
 			UpDownClose();
 			return FALSE;
+
+		case ZSKIP:
+			fclose(fp);
+			UpDownClose();
+			if ( m_ResvPath.IsEmpty() )
+				return FALSE;
+			goto NEXTFILE;
 
 		case ZACK:
 			if ( --ackCount < 0 ) {
@@ -1022,6 +1050,12 @@ NEXTFILE:
 			// no break
 
 		case TIMEOUT:
+			if ( c == TIMEOUT && !sendData ) {	// no ZRPOS yet, the receiver may ask the user
+				if ( ++nakCount > 4 )
+					goto ERRRET;
+				sendStat = 1;
+				break;
+			}
 			sendStat  = 3;
 			if ( toutFlag && c == TIMEOUT )
 				goto ERRRET;
@@ -1031,6 +1065,8 @@ NEXTFILE:
 			break;
 
 		default:
+			if ( (c < 0 || c >= GOTOR) && ++errCount <= 10 )	// damaged answer
+				break;
 			goto ERRRET;
 		}
 	}
@@ -1302,6 +1338,16 @@ int CZModem::ZUpDown(int mode)
 			break;
 
 		case ZRINIT:
+			if ( finMode ) {		// ZFIN is already sent
+				if ( ++finMode > 5 )
+					goto CANRET;
+				if ( finMode > 2 ) {
+					ZSetLongHeader(0);
+					ZSendHexHeader(4, ZFIN, Txhdr);
+				}
+				break;
+			}
+
 			m_bInitDone = TRUE;
 			Rxcanfdx = (Rxhdr[ZF0] & CANFDX)  ? 1 : 0;
 			Txfcs32  = (Rxhdr[ZF0] & CANRLE)  ? 2 : ((Rxhdr[ZF0] & CANFC32) ? 1 : 0);
