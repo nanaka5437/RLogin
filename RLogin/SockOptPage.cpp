@@ -110,7 +110,7 @@ BOOL CSockOptPage::OnApply()
 	for ( int n = 0 ; n < CHECKOPTMAX ; n++ )
 		m_pSheet->m_pTextRam->SetOption(CheckOptTab[n], m_Check[n]);
 
-	m_pSheet->m_pTextRam->m_DelayUSecChar = (int)(m_DelayUsecChar * 1000.0);
+	m_pSheet->m_pTextRam->m_DelayUSecChar = (int)(m_DelayUsecChar * 1000.0 + 0.5);
 	m_pSheet->m_pTextRam->m_DelayMSecLine = m_DelayMsecLine;
 	m_pSheet->m_pTextRam->m_DelayMSecRecv = m_DelayMsecRecv;
 	m_pSheet->m_pTextRam->m_DelayMSecCrLf = m_DelayMsecCrLf;
