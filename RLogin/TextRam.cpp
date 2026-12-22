@@ -2141,6 +2141,8 @@ CTextRam::CTextRam()
 	m_CaretColor = m_DefCaretColor;
 	m_UpdateRect.SetRectEmpty();
 	m_UpdateFlag = FALSE;
+	m_MacroCount = 0;
+	m_MacroSize = 0;
 	m_DelayUSecChar = DELAY_CHAR_USEC;
 	m_DelayMSecLine = DELAY_LINE_MSEC;
 	m_DelayMSecRecv = DELAY_RECV_MSEC;
