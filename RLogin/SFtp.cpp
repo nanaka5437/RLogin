@@ -460,6 +460,9 @@ CCmdQue::CCmdQue()
 	m_ChildCount = 0;
 	m_bChild = FALSE;
 	m_bDone = FALSE;
+	m_EndReq = 0;
+	m_ReqErr = 0;
+	m_ErrOfs = (-1);
 	m_EndCmd = 0;
 	m_bThrad = FALSE;
 	m_pSFtp = NULL;
@@ -736,6 +739,7 @@ void CFileOverLap::DoneNextQue(CCmdQue *pCmdQue, BOOL bResult)
 			pCmdQue->m_LastError = m_LastError;
 			pCmdQue->m_pSFtp->SendCommand(pCmdQue, &CSFtp::RemoteCloseWriteRes, SENDCMD_NOWAIT);
 		} else {
+			// m_LastError also stops the owner, its FSETSTAT comes through this queue
 			pCmdQue->m_pOwner->m_Max--;
 			pCmdQue->m_pSFtp->DeleteCmdQue(pCmdQue);
 		}
@@ -966,6 +970,12 @@ CSFtp::~CSFtp()
 		pQue = m_WaitQue.RemoveHead();
 		delete pQue;
 	}
+	while ( !m_EndQue.IsEmpty() ) {
+		pQue = m_EndQue.RemoveHead();
+		if ( pQue->m_hFile != INVALID_HANDLE_VALUE )
+			CloseHandle(pQue->m_hFile);
+		delete pQue;
+	}
 	if ( m_pCacheNode != NULL )
 		delete m_pCacheNode;
 }
@@ -1035,11 +1045,17 @@ void CSFtp::DeleteCmdQue(CCmdQue *pQue)
 {
 	// Called from the window thread and the CFileOverLap thread
 	CCmdQue *pOwner = NULL;
+	CCmdQue *pEnd = NULL;
+	POSITION pos;
 
 	m_CmdQueSema.Lock();
 
 	if ( pQue->m_bChild && --(pQue->m_pOwner->m_ChildCount) <= 0 && pQue->m_pOwner->m_bDone )
 		pOwner = pQue->m_pOwner;
+	else if ( pQue->m_bChild && pQue->m_pOwner->m_ChildCount <= 0 && (pos = m_EndQue.Find(pQue->m_pOwner)) != NULL ) {
+		pEnd = pQue->m_pOwner;
+		m_EndQue.RemoveAt(pos);
+	}
 
 	if ( pQue->m_ChildCount > 0 ) {
 		pQue->m_bDone = TRUE;
@@ -1052,6 +1068,62 @@ void CSFtp::DeleteCmdQue(CCmdQue *pQue)
 		delete pQue;
 	if ( pOwner != NULL )
 		delete pOwner;
+	if ( pEnd != NULL )
+		SendEndReq(pEnd);
+}
+void CSFtp::SetReqError(CCmdQue *pQue, int err)
+{
+	// Remember the first error in the owner, all requests share one result
+	CCmdQue *pOwner = (pQue->m_pOwner != NULL ? pQue->m_pOwner : pQue);
+
+	if ( pOwner->m_ErrOfs < 0 || pQue->m_Offset < pOwner->m_ErrOfs )
+		pOwner->m_ErrOfs = pQue->m_Offset;
+
+	if ( pOwner->m_ReqErr == 0 && err != 0 ) {
+		pOwner->m_ReqErr = err;
+		pOwner->m_ReqErrMsg = m_LastErrorMsg;
+	}
+	m_LastErrorMsg.Empty();
+}
+void CSFtp::EndOwnerQue(CCmdQue *pQue, int req)
+{
+	// The handle must stay open until the requests of all children are done
+	BOOL bWait = FALSE;
+
+	pQue->m_EndReq = req;
+
+	m_CmdQueSema.Lock();
+	if ( pQue->m_ChildCount > 0 ) {
+		m_EndQue.AddTail(pQue);
+		bWait = TRUE;
+	}
+	m_CmdQueSema.Unlock();
+
+	if ( !bWait )
+		SendEndReq(pQue);
+}
+void CSFtp::SendEndReq(CCmdQue *pQue)
+{
+	pQue->m_Len = pQue->m_ReqErr;
+
+	switch(pQue->m_EndReq) {
+	case ENDREQ_READ:
+		RemoteMakePacket(pQue, SSH2_FXP_CLOSE);
+		SendCommand(pQue, &CSFtp::RemoteCloseReadRes, SENDCMD_NOWAIT);
+		break;
+
+	case ENDREQ_WRITE:
+		if ( pQue->m_ReqErr == 0 && !m_DoAbort ) {
+			RemoteMakePacket(pQue, SSH2_FXP_FSETSTAT);
+			pQue->m_FileNode[0].m_flags &= ~(SSH2_FILEXFER_ATTR_SIZE | SSH2_FILEXFER_ATTR_UIDGID | SSH2_FILEXFER_ATTR_PERMISSIONS);		// Not Copy Permissions XXXXXXXX
+			pQue->m_FileNode[0].EncodeAttr(&(pQue->m_Msg));
+			SendCommand(pQue, &CSFtp::RemoteAttrWriteRes, SENDCMD_READOVERLAP);
+		} else {
+			RemoteMakePacket(pQue, SSH2_FXP_CLOSE);
+			SendCommand(pQue, &CSFtp::RemoteCloseWriteRes, SENDCMD_NOWAIT);
+		}
+		break;
+	}
 }
 int CSFtp::ReceiveBuffer(CBuffer *bp)
 {
@@ -1796,22 +1868,44 @@ int CSFtp::RemoteCloseReadRes(int type, CBuffer *bp, class CCmdQue *pQue)
 	int st = SSH2_FX_FAILURE;
 
 	if ( pQue->m_hFile != INVALID_HANDLE_VALUE ) {
+		// The last data is written by the thread, no request is left to see its error
+		if ( m_WriteOverLap.m_LastError != 0 && (pQue->m_ReqErr == 0 || pQue->m_ReqErr == (-3)) ) {
+			if ( pQue->m_ErrOfs < 0 || m_WriteOverLap.m_Seek.QuadPart < pQue->m_ErrOfs )
+				pQue->m_ErrOfs = m_WriteOverLap.m_Seek.QuadPart;
+			SetLastErrorMsg(m_WriteOverLap.m_LastError);
+			pQue->m_ReqErrMsg = m_LastErrorMsg;
+			m_LastErrorMsg.Empty();
+			pQue->m_ReqErr = pQue->m_Len = (-3);
+		}
+
+		// Data behind a failed request leaves a hole, resume would keep it
+		LARGE_INTEGER size;
+		if ( pQue->m_ErrOfs >= 0 && GetFileSizeEx(pQue->m_hFile, &size) && size.QuadPart > pQue->m_ErrOfs ) {
+			size.QuadPart = pQue->m_ErrOfs;
+			if ( SetFilePointerEx(pQue->m_hFile, size, NULL, FILE_BEGIN) )
+				SetEndOfFile(pQue->m_hFile);
+		}
+
 		CloseHandle(pQue->m_hFile);
 		pQue->m_hFile = INVALID_HANDLE_VALUE;
-		if ( !m_DoAbort )
+		if ( !m_DoAbort && pQue->m_ReqErr == 0 )
 			pQue->m_FileNode[0].SetFileStat(pQue->m_CopyPath);
 	}
 
 	if ( type >= 0 ) {
-		if ( !StatusErrorCheck(type, bp) )
+		BOOL bClose = StatusErrorCheck(type, bp);
+		if ( pQue->m_ReqErr != 0 )
+			m_LastErrorMsg = pQue->m_ReqErrMsg;
+
+		if ( !bClose && pQue->m_ReqErr == 0 )
 			DispErrMsg(_T("Close Read Error"), pQue->m_Path);
 		else if ( pQue->m_Len == (-1) )
 			DispErrMsg(_T("File Read Error"), pQue->m_Path);
 		else if ( pQue->m_Len == (-2) )
 			DispErrMsg(_T("Local File Create Error"), pQue->m_FileNode[0].m_path);
 		else if ( pQue->m_Len == (-3) )
-			DispErrMsg(_T("Local File Write Error"), pQue->m_FileNode[0].m_path);
-		else
+			DispErrMsg(_T("Local File Write Error"), pQue->m_CopyPath);
+		else if ( !m_DoAbort )
 			st = SSH2_FX_OK;
 	} else if ( type == (-1) )
 		DispErrMsg(_T("Open Read Error"), pQue->m_Path);
@@ -1844,14 +1938,16 @@ int CSFtp::RemoteDataReadRes(int type, CBuffer *bp, class CCmdQue *pQue)
 	CCmdQue *pOwner = (pQue->m_pOwner != NULL ? pQue->m_pOwner : pQue);
 
 	if ( type != SSH2_FXP_DATA || m_DoAbort ) {
-		if ( pQue->m_pOwner != NULL ) {
-			if ( !m_DoAbort )
-				DispErrMsg(_T("Remote Read Error"), pOwner->m_Path);
+		if ( m_DoAbort )
+			SetReqError(pQue, 0);
+		else if ( !StatusEofCheck(type, bp) || pOwner != pQue )
+			SetReqError(pQue, (-1));
+
+		if ( pOwner != pQue ) {
+			pOwner->m_Max--;
 			return TRUE;
 		}
-		pQue->m_Len = (StatusEofCheck(type, bp) ? 0 : (m_DoAbort ? 0 : (-1)));
-		RemoteMakePacket(pQue, SSH2_FXP_CLOSE);
-		SendCommand(pQue, &CSFtp::RemoteCloseReadRes, SENDCMD_NOWAIT);
+		EndOwnerQue(pQue, ENDREQ_READ);
 		return FALSE;
 	}
 
@@ -1866,6 +1962,17 @@ int CSFtp::RemoteDataReadRes(int type, CBuffer *bp, class CCmdQue *pQue)
 
 	if ( pOwner == pQue )
 		SetPosProg(pQue->m_Offset + n);
+
+	if ( pOwner->m_ReqErr != 0 ) {		// another request failed
+		pQue->m_Offset += n;
+		SetReqError(pQue, 0);
+		if ( pOwner != pQue ) {
+			pOwner->m_Max--;
+			return TRUE;
+		}
+		EndOwnerQue(pQue, ENDREQ_READ);
+		return FALSE;
+	}
 
 	if ( n < pQue->m_Len ) {	// short read, request the rest
 		pQue->m_Offset += n;
@@ -1883,9 +1990,7 @@ int CSFtp::RemoteDataReadRes(int type, CBuffer *bp, class CCmdQue *pQue)
 		pOwner->m_Max--;
 		return TRUE;
 	} else if ( pOwner == pQue && pQue->m_Len <= 0 && pOwner->m_FileNode[0].HaveSize() ) {
-		pQue->m_Len = 0;
-		RemoteMakePacket(pQue, SSH2_FXP_CLOSE);
-		SendCommand(pQue, &CSFtp::RemoteCloseReadRes, SENDCMD_NOWAIT);
+		EndOwnerQue(pQue, ENDREQ_READ);
 		return FALSE;
 	}
 
@@ -1908,15 +2013,11 @@ int CSFtp::RemoteDataReadRes(int type, CBuffer *bp, class CCmdQue *pQue)
 	return FALSE;
 
 WRITEERR:
+	SetReqError(pQue, (-3));
 	if ( pOwner == pQue ) {
-		pQue->m_Len = (-3);
-		RemoteMakePacket(pQue, SSH2_FXP_CLOSE);
-		SendCommand(pQue, &CSFtp::RemoteCloseReadRes, SENDCMD_NOWAIT);
+		EndOwnerQue(pQue, ENDREQ_READ);
 		return FALSE;
 	} else {
-		if ( pOwner->m_hFile != INVALID_HANDLE_VALUE )
-			CloseHandle(pOwner->m_hFile);
-		pOwner->m_hFile = INVALID_HANDLE_VALUE;
 		pOwner->m_Max--;
 		return TRUE;
 	}
@@ -1934,6 +2035,8 @@ int CSFtp::RemoteOpenReadRes(int type, CBuffer *bp, class CCmdQue *pQue)
 
 	if ( (pQue->m_hFile = CreateFile(pQue->m_CopyPath, GENERIC_WRITE, 0, NULL, (pQue->m_NextOfs != 0 ? OPEN_EXISTING : CREATE_ALWAYS), FILE_ATTRIBUTE_NORMAL | FILE_FLAG_OVERLAPPED, NULL)) == INVALID_HANDLE_VALUE || !m_WriteOverLap.WriteOverLapInit() ) {
 		SetLastErrorMsg();
+		SetReqError(pQue, (-2));
+		pQue->m_ErrOfs = (-1);
 		pQue->m_Len = (-2);
 		RemoteMakePacket(pQue, SSH2_FXP_CLOSE);
 		SendCommand(pQue, &CSFtp::RemoteCloseReadRes, SENDCMD_NOWAIT);
@@ -2168,7 +2271,11 @@ int CSFtp::RemoteCloseWriteRes(int type, CBuffer *bp, class CCmdQue *pQue)
 	pQue->m_hFile = INVALID_HANDLE_VALUE;
 
 	if ( type >= 0 ) {
-		if ( !StatusErrorCheck(type, bp) )
+		BOOL bClose = StatusErrorCheck(type, bp);
+		if ( pQue->m_ReqErr != 0 )
+			m_LastErrorMsg = pQue->m_ReqErrMsg;
+
+		if ( !bClose && pQue->m_ReqErr == 0 && pQue->m_Len >= 0 )
 			DispErrMsg(_T("Close Write Error"), pQue->m_Path);
 		else if ( pQue->m_Len == (-1) )
 			DispErrMsg(_T("File Read Error"), pQue->m_FileNode[0].m_path);
@@ -2180,7 +2287,7 @@ int CSFtp::RemoteCloseWriteRes(int type, CBuffer *bp, class CCmdQue *pQue)
 			SetLastErrorMsg(pQue->m_LastError);
 			DispErrMsg(_T("Read Overlap Error"), pQue->m_Path);
 		}
-		else
+		else if ( !m_DoAbort )		// ENDCMD_MOVEFILE deletes the local file
 			st = SSH2_FX_OK;
 	} else if ( type == (-1) )
 		DispErrMsg(_T("File / Dir Write Error"), pQue->m_Path);
@@ -2232,14 +2339,21 @@ int CSFtp::RemoteDataWriteRes(int type, CBuffer *bp, class CCmdQue *pQue)
 	CCmdQue *pOwner = (pQue->m_pOwner != NULL ? pQue->m_pOwner : pQue);
 
 	if ( !StatusErrorCheck(type, bp) || m_DoAbort ) {
-		if ( pQue->m_pOwner != NULL ) {
-			if ( !m_DoAbort )
-				DispErrMsg(_T("Remote Write Error"), pOwner->m_Path);
+		SetReqError(pQue, (m_DoAbort ? 0 : (-2)));
+		if ( pOwner != pQue ) {
+			pOwner->m_Max--;
 			return TRUE;
 		}
-		pQue->m_Len = (m_DoAbort ? 0 : (-2));
-		RemoteMakePacket(pQue, SSH2_FXP_CLOSE);
-		SendCommand(pQue, &CSFtp::RemoteCloseWriteRes, SENDCMD_READOVERLAP);
+		EndOwnerQue(pQue, ENDREQ_WRITE);
+		return FALSE;
+	}
+
+	if ( pOwner->m_ReqErr != 0 ) {		// another request failed
+		if ( pOwner != pQue ) {
+			pOwner->m_Max--;
+			return TRUE;
+		}
+		EndOwnerQue(pQue, ENDREQ_WRITE);
 		return FALSE;
 	}
 
@@ -2254,10 +2368,7 @@ int CSFtp::RemoteDataWriteRes(int type, CBuffer *bp, class CCmdQue *pQue)
 	if ( pQue == pOwner ) {
 		SetPosProg(pQue->m_Offset + pQue->m_Len);
 		if ( (pQue->m_Offset + pQue->m_Len) >= pQue->m_Size ) {		// End of ?
-			RemoteMakePacket(pQue, SSH2_FXP_FSETSTAT);
-			pQue->m_FileNode[0].m_flags &= ~(SSH2_FILEXFER_ATTR_SIZE | SSH2_FILEXFER_ATTR_UIDGID | SSH2_FILEXFER_ATTR_PERMISSIONS);		// Not Copy Permissions XXXXXXXX
-			pQue->m_FileNode[0].EncodeAttr(&(pQue->m_Msg));
-			SendCommand(pQue, &CSFtp::RemoteAttrWriteRes, SENDCMD_READOVERLAP);
+			EndOwnerQue(pQue, ENDREQ_WRITE);
 			return FALSE;
 		}
 	}
@@ -2297,15 +2408,11 @@ int CSFtp::RemoteDataWriteRes(int type, CBuffer *bp, class CCmdQue *pQue)
 	return FALSE;
 
 READERR:
+	SetReqError(pQue, (-1));
 	if ( pQue == pOwner ) {
-		pQue->m_Len = (-1);
-		RemoteMakePacket(pQue, SSH2_FXP_CLOSE);
-		SendCommand(pQue, &CSFtp::RemoteCloseWriteRes, SENDCMD_NOWAIT);
+		EndOwnerQue(pQue, ENDREQ_WRITE);
 		return FALSE;
 	} else {
-		if ( pOwner->m_hFile != INVALID_HANDLE_VALUE )
-			CloseHandle(pOwner->m_hFile);
-		pOwner->m_hFile = INVALID_HANDLE_VALUE;
 		pOwner->m_Max--;
 		return TRUE;
 	}

@@ -89,6 +89,9 @@
 #define _S_IFLNK						0xA000		/* symbolic link */
 #define	FILEIORETRY_MAX					10
 
+#define	ENDREQ_READ						1
+#define	ENDREQ_WRITE					2
+
 #define	SENDCMD_NOWAIT					0
 #define	SENDCMD_HEAD					1
 #define	SENDCMD_TAIL					2
@@ -181,6 +184,10 @@ public:
 	int m_ChildCount;		// pending requests with m_pOwner == this
 	BOOL m_bChild;			// counted in m_pOwner->m_ChildCount
 	BOOL m_bDone;			// finished, delete with the last child
+	int m_EndReq;			// ENDREQ_xxx
+	int m_ReqErr;			// first error of the owner and its children
+	CString m_ReqErrMsg;
+	LONGLONG m_ErrOfs;		// lowest offset without data, -1 = none
 	CBuffer m_MemData;
 	int m_EndCmd;
 	BOOL m_bThrad;
@@ -316,12 +323,16 @@ public:
 
 	CList<class CCmdQue *, class CCmdQue *> m_CmdQue;
 	CList<class CCmdQue *, class CCmdQue *> m_WaitQue;
+	CList<class CCmdQue *, class CCmdQue *> m_EndQue;		// owners waiting for their children
 
 	CCriticalSection m_CmdQueSema;
 	inline void AddCmdQue(CCmdQue *pQue) { m_CmdQueSema.Lock(); m_CmdQue.AddTail(pQue); m_CmdQueSema.Unlock(); };
 
 	void AddChildQue(CCmdQue *pOwner, CCmdQue *pChild);
 	void DeleteCmdQue(CCmdQue *pQue);
+	void SetReqError(CCmdQue *pQue, int err);
+	void EndOwnerQue(CCmdQue *pQue, int req);
+	void SendEndReq(CCmdQue *pQue);
 
 	void SendBuffer(CBuffer *bp);
 	int ReceiveBuffer(CBuffer *bp);
