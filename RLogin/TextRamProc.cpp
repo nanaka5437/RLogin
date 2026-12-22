@@ -4528,7 +4528,7 @@ void CTextRam::fc_DECRQSS(DWORD ch)
 
 		if ( m_AttNow.std.bcol != m_DefAtt.std.bcol ) {
 			if ( m_AttNow.std.bcol < 8 )
-				para.Add(m_AttNow.std.fcol + 40);
+				para.Add(m_AttNow.std.bcol + 40);
 			else if ( m_AttNow.std.bcol < 16 )
 				para.Add(m_AttNow.std.bcol - 8 + 100);
 			else {
@@ -8631,7 +8631,7 @@ void CTextRam::fc_XTPUSHSGR(DWORD ch)
 		m_AnsiPara.Add(0);
 
 	for ( n = 0 ; n < m_AnsiPara.GetSize() ; n++ ) {
-		switch(GetAnsiPara(0, 0, 0)) {
+		switch(GetAnsiPara(n, 0, 0)) {
 		case  0: mask |= ATT_MASK | ATT_FCOL | ATT_BCOL;   break;	// 0 all
 		case  1: mask |= ATT_BOLD;   break;	// 1 bold or increased intensity
 		case  2: mask |= ATT_HALF;   break;	// 2 faint, decreased intensity or second colour
@@ -8671,7 +8671,7 @@ void CTextRam::fc_XTPUSHSGR(DWORD ch)
 		if ( (mask & ATT_BCOL) != 0 ) {
 			data.bcol = m_AttNow.std.bcol;
 			data.eatt = m_AttNow.eatt;
-			data.frgb = m_AttNow.brgb;
+			data.brgb = m_AttNow.brgb;
 		}
 		m_SgrStack.InsertAt(0, data);
 	}
@@ -8731,7 +8731,7 @@ void CTextRam::fc_XTREPORTSGR(DWORD ch)
 			if ( fcol != vp->m_Vram.fcol )
 				fcol = vp->m_Vram.fcol;
 			if ( bcol != vp->m_Vram.bcol )
-				fcol = vp->m_Vram.bcol;
+				bcol = vp->m_Vram.bcol;
 		}
 	}
 
