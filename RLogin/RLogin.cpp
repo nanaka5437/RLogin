@@ -3629,6 +3629,8 @@ void CRLoginApp::RegisterShellFileEntry()
 	CString strTemp;
 	CString strPathName;
 
+	AfxGetModuleShortFileName(AfxGetInstanceHandle(), strPathName);
+
 	if ( RegisterGetStr(HKEY_CURRENT_USER, _T("Software\\Classes\\RLogin.Document\\shell\\open\\command"), _T(""), strTemp) 
 				&& _tcsncmp(strPathName, strTemp, strPathName.GetLength()) == 0 )
 		return;
@@ -3652,8 +3654,6 @@ void CRLoginApp::RegisterShellFileEntry()
 
 	RegisterSetStr(HKEY_CURRENT_USER, _T("Software\\Classes\\.rlg"), _T(""), _T("RLogin.Document"));
 	RegisterSetStr(HKEY_CURRENT_USER, _T("Software\\Classes\\RLogin.Document"), _T(""), _T("RLogin Document"));
-
-	AfxGetModuleShortFileName(AfxGetInstanceHandle(), strPathName);
 
 	strTemp.Format(_T("%s,%d"), (LPCTSTR)strPathName, 1);
 	RegisterSetStr(HKEY_CURRENT_USER, _T("Software\\Classes\\RLogin.Document\\DefaultIcon"), _T(""), strTemp);
