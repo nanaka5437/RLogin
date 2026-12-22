@@ -21,6 +21,8 @@
 #define	FKEY_MAX		24
 #define	KANBUFMAX		128
 #define	MACROMAX		64
+#define	MACRONESTMAX	4096				// nested invocations of one DECINVM
+#define	MACROSIZEMAX	(16 * 1024 * 1024)	// bytes inserted by them
 #define	DEFCOLTAB		0				// Black=0, Amber=1, Green=2, Sian=3, White=4, Solarized=5, Pastel=6
 #define	CMDHISMAX		200
 #define	HISLISTMAX		30
@@ -1289,6 +1291,8 @@ public:
 	class CGrapWnd *m_pImageWnd;
 
 	CBuffer m_ReserveBuffer;
+	int m_MacroCount;			// nested DECINVM since the top level one
+	LONGLONG m_MacroSize;
 
 	CTextRam();
 	virtual ~CTextRam();

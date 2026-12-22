@@ -8381,9 +8381,20 @@ void CTextRam::fc_DECINVM(DWORD ch)
 	fc_POP(ch);		// XXXXXXXXX fc_Call‚Ì•K‚¸‘O‚É
 
 	if ( Pid < MACROMAX && !MacroCtx[Pid].bExec && MacroCtx[Pid].buffer.GetSize() > 0 ) {
-		MacroCtx[Pid].bExec = TRUE;
-
 		BOOL bResv = m_ReserveBuffer.GetSize() > 0 ? TRUE : FALSE;
+
+		if ( !bResv ) {
+			m_MacroCount = 0;
+			m_MacroSize = 0;
+		} else {
+			// bExec does not stop macros that invoke others many times
+			if ( m_MacroCount >= MACRONESTMAX || (m_MacroSize + MacroCtx[Pid].buffer.GetSize()) > MACROSIZEMAX )
+				return;
+			m_MacroCount++;
+			m_MacroSize += MacroCtx[Pid].buffer.GetSize();
+		}
+
+		MacroCtx[Pid].bExec = TRUE;
 
 		m_ReserveBuffer.Insert(MacroCtx[Pid].buffer.GetPtr(), MacroCtx[Pid].buffer.GetSize());
 		
