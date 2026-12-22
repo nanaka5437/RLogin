@@ -1637,6 +1637,7 @@ int CZModem::ZReceiveData(char *buf, int length, int &Rxcount)
 						}
 						buf[Rxcount++] = 040;
 					}
+					rep = 0;
 				} else if ( c == 0100 ) {
 					buf[Rxcount++] = ZRESC;
 					rep = 0;
