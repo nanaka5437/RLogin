@@ -1867,10 +1867,10 @@ BOOL CRegEx::MatchChar(DCHAR ch, int idx, CRegExRes *res)
 					AddQue(2, np, wp, Flag);
 				else if ( IsRegSpChar(ch) )		// top or end of the string, not a character
 					break;
-				else if ( ch < np->m_SChar || ch > np->m_EChar || (np->m_Map[(ch - np->m_SChar) / REG_MAPBITS] & (1 << ((ch - np->m_SChar) % REG_MAPBITS))) == 0 )
-					AddQue(1, np->m_Left, wp, Flag);
-				else if ( (Flag & REG_NQFLAG_NOCASE) != 0 && (sch = RevLowerUpeer(ch)) != 0 ) {
-					if ( sch < np->m_SChar || sch > np->m_EChar || (np->m_Map[(sch - np->m_SChar) / REG_MAPBITS] & (1 << ((sch - np->m_SChar) % REG_MAPBITS))) == 0 )
+				else if ( ch < np->m_SChar || ch > np->m_EChar || (np->m_Map[(ch - np->m_SChar) / REG_MAPBITS] & (1 << ((ch - np->m_SChar) % REG_MAPBITS))) == 0 ) {
+					// Both cases have to be outside of the class
+					if ( (Flag & REG_NQFLAG_NOCASE) == 0 || (sch = RevLowerUpeer(ch)) == 0 ||
+							sch < np->m_SChar || sch > np->m_EChar || (np->m_Map[(sch - np->m_SChar) / REG_MAPBITS] & (1 << ((sch - np->m_SChar) % REG_MAPBITS))) == 0 )
 						AddQue(1, np->m_Left, wp, Flag);
 				}
 				break;
@@ -1905,16 +1905,14 @@ BOOL CRegEx::MatchChar(DCHAR ch, int idx, CRegExRes *res)
 						if ( ch >= ip->m_SChar && ch <= ip->m_EChar )
 							break;
 					}
-					if ( ip == NULL )
-						AddQue(1, np->m_Left, wp, Flag);
-					else if ( (Flag & REG_NQFLAG_NOCASE) != 0 && (sch = RevLowerUpeer(ch)) != 0 ) {
+					if ( ip == NULL && (Flag & REG_NQFLAG_NOCASE) != 0 && (sch = RevLowerUpeer(ch)) != 0 ) {
 						for ( ip = np ; ip != NULL ; ip = ip->m_Right ) {
 							if ( sch >= ip->m_SChar && sch <= ip->m_EChar )
 								break;
 						}
-						if ( ip == NULL )
-							AddQue(1, np->m_Left, wp, Flag);
 					}
+					if ( ip == NULL )
+						AddQue(1, np->m_Left, wp, Flag);
 				}
 				break;
 
