@@ -3480,6 +3480,8 @@ int CIdKey::GetPrivateBlob(CBuffer *bp)
 		bp->GetBuf(&tmp);
 		if ( !GetBlob(&tmp) )
 			return FALSE;
+		if ( m_Cert == 0 || (m_Type & IDKEY_TYPE_MASK) != (type & IDKEY_TYPE_MASK) )
+			return FALSE;
 		bUsePub = FALSE;
 	}
 
@@ -5026,7 +5028,7 @@ int CIdKey::LoadPuttyKey(FILE *fp, LPCTSTR pass)
 		pubsave = pubblob;
 
 		if ( bCert ) {
-			if ( !GetBlob(&pubblob) )
+			if ( !GetBlob(&pubblob) || (m_Type & IDKEY_TYPE_MASK) != type )
 				throw _T("cert key load error");
 
 		} else {
