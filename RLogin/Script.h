@@ -494,6 +494,9 @@ public:
 	CBuffer m_SockBuff;
 	int m_RegMatch;
 	CPtrArray m_RegData;
+	CPtrArray m_WndList;		// CWnd *, HWND, ...
+	void AddWnd(CWnd *pWnd);
+	void CloseWnd();
 	int m_RegFlag;
 	BOOL m_bConsOut;
 	BOOL m_bAbort;
