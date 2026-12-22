@@ -675,16 +675,13 @@ int	CBPlus::Get_ACK()
 
 		case S_Have_ACK :
 			block_num = e_ch - '0';
-		    if ( SA_Buf[SA_Next_to_ACK].seq == block_num  ) {
-				SA_Next_to_ACK = Incr_SA (SA_Next_to_ACK);
-				SA_Waiting = SA_Waiting - 1;
-				if ( SA_Error_Count > 0 )
-    	    	    SA_Error_Count--;
-				return(TRUE);
-			} else if ( (SA_Buf[Incr_SA(SA_Next_to_ACK)].seq == block_num) && SA_Waiting == 2) {
-				SA_Next_to_ACK = Incr_SA (SA_Next_to_ACK);
-				SA_Next_to_ACK = Incr_SA (SA_Next_to_ACK);
-				SA_Waiting = SA_Waiting - 2;
+			SA_Index = SA_Next_to_ACK;
+			for ( i = 0 ; i < SA_Waiting && SA_Buf[SA_Index].seq != block_num ; i++ )
+				SA_Index = Incr_SA (SA_Index);
+
+			if ( i < SA_Waiting ) {		/* the packets before it have arrived, too */
+				SA_Next_to_ACK = Incr_SA (SA_Index);
+				SA_Waiting = SA_Waiting - (i + 1);
 				if ( SA_Error_Count > 0 )
 					SA_Error_Count--;
  				return(TRUE);
@@ -715,6 +712,10 @@ int	CBPlus::Get_ACK()
 			break;
 
 		case S_Send_ENQ :
+			if ( AbortCheck() && !Aborting ) {
+				Send_Failure ("AAborted by user");
+				return(FALSE);
+			}
 			errors++;
 			if ( (errors > max_Errors) || (Aborting && (errors > 3)) )
 				return(FALSE);
