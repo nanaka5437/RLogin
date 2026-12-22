@@ -209,6 +209,7 @@ int CZModem::Send_blk(FILE *fp, int bk, int len, int crcopt, int hd)
 		sz = 0;
 		if ( hd == 1 ) {
 			strncpy(tmp, m_FileName, 1023);
+			tmp[1023] = '\0';
 			while ( tmp[sz++] != '\0' ) ;
 			if ( !_tstati64(m_PathName, &st) ) {
 				str.Format("%I64d %I64o %o", st.st_size, st.st_mtime, st.st_mode);
