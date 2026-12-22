@@ -3540,15 +3540,20 @@ void CRLoginView::OnRButtonDblClk(UINT nFlags, CPoint point)
 void CRLoginView::SendBracketedPaste(LPCWSTR str, BOOL bDelay)
 {
 	CBuffer tmp;
+	CStringW text;
 	CRLoginDoc *pDoc = GetDocument();
 
-	if ( pDoc->m_TextRam.IsOptEnable(TO_XTBRPAMD) )
+	text = str;
+	text.Remove(L'\x0A');
+
+	if ( pDoc->m_TextRam.IsOptEnable(TO_XTBRPAMD) ) {
 		tmp.Apend((LPBYTE)(L"\033[200~"), 6 * sizeof(WCHAR));
 
-	for ( ; *str != 0 ; str++ ) {
-		if ( *str != L'\x0A' )
-			tmp.Apend((LPBYTE)str, sizeof(WCHAR));
+		// the end mark must not come from the text, removing one may form another
+		while ( (text.Replace(L"\033[201~", L"") + text.Replace(L"\x9B" L"201~", L"")) > 0 );
 	}
+
+	tmp.Apend((LPBYTE)(LPCWSTR)text, text.GetLength() * sizeof(WCHAR));
 
 	if ( pDoc->m_TextRam.IsOptEnable(TO_XTBRPAMD) )
 		tmp.Apend((LPBYTE)(L"\033[201~"), 6 * sizeof(WCHAR));
