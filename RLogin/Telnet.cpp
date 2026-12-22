@@ -1354,7 +1354,7 @@ void CTelnet::AuthSend(char *buf, int len)
 void CTelnet::AuthReply(char *buf, int len)
 {
 	int n, a, b;
-	char tmp[256];
+	char tmp[260];
 	CStringA work;
 
 	a = buf[0];
