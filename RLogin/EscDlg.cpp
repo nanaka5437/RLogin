@@ -209,12 +209,12 @@ BOOL CEscDlg::OnInitDialog()
 	for ( n = 0 ; n< m_pProcTab->GetSize() ; n++ ) {
 		switch((*m_pProcTab)[n].m_Type) {
 		case PROCTYPE_ESC:
-			if ( (c = (*m_pProcTab)[n].m_Code - _T(' ')) < 0 && c >= 95 )
+			if ( (c = (*m_pProcTab)[n].m_Code - _T(' ')) < 0 || c >= 95 )
 				break;
 			m_NewEsc[c] = (*m_pProcTab)[n].m_Name;
 			break;
 		case PROCTYPE_CSI:
-			if ( (c = ((*m_pProcTab)[n].m_Code & 0x7F) - _T('@')) < 0 && c >= 63 )
+			if ( (c = ((*m_pProcTab)[n].m_Code & 0x7F) - _T('@')) < 0 || c >= 63 )
 				break;
 			if ( (i = (((*m_pProcTab)[n].m_Code >> 8) & 0x7F) - _T(' ')) >= 0 && i < 16 )
 				c += (63 * (i + 1));
@@ -223,7 +223,7 @@ BOOL CEscDlg::OnInitDialog()
 			m_NewCsi[c] = (*m_pProcTab)[n].m_Name;
 			break;
 		case PROCTYPE_DCS:
-			if ( (c = ((*m_pProcTab)[n].m_Code & 0x7F) - _T('@')) < 0 && c >= 63 )
+			if ( (c = ((*m_pProcTab)[n].m_Code & 0x7F) - _T('@')) < 0 || c >= 63 )
 				break;
 			if ( (i = (((*m_pProcTab)[n].m_Code >> 8) & 0x7F) - _T(' ')) >= 0 && i < 16 )
 				c += (63 * (i + 1));
