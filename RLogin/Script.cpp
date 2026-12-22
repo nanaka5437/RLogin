@@ -661,6 +661,23 @@ CScriptValue::operator CComplex & ()
 	}
 	return m_Complex;
 }
+static LONGLONG StrToInt64(LPCWSTR str)
+{
+	LPCWSTR p = str;
+
+	while ( iswspace(*p) )
+		p++;
+	if ( *p == L'-' || *p == L'+' )
+		p++;
+	while ( *p >= L'0' && *p <= L'9' )
+		p++;
+
+	// not a plain integer
+	if ( *p != L'\0' && wcschr(L".eExX", *p) != NULL )
+		return (LONGLONG)_wtof(str);
+
+	return _wcstoi64(str, NULL, 10);
+}
 CScriptValue::operator LONGLONG ()
 {
 	switch(m_Type) {
@@ -673,11 +690,11 @@ CScriptValue::operator LONGLONG ()
 	case VALTYPE_INT64:
 		return m_Value.m_Int64;
 	case VALTYPE_STRING:
-		return (LONGLONG)atof((LPCSTR)m_Buf);
+		return StrToInt64(MbsToUni((LPCSTR)m_Buf));
 	case VALTYPE_WSTRING:
-		return (LONGLONG)_wtof((LPCWSTR)m_Buf);
+		return StrToInt64((LPCWSTR)m_Buf);
 	case VALTYPE_DSTRING:
-		return (LONGLONG)_wtof(CStringD((LPCDSTR)m_Buf));
+		return StrToInt64(CStringD((LPCDSTR)m_Buf));
 	case VALTYPE_LPBYTE:
 		return (LONGLONG)*((LPBYTE)(ThrowNullPtr(m_Value.m_Ptr)));
 	case VALTYPE_LPWCHAR:
@@ -778,12 +795,12 @@ CScriptValue::operator LPCWSTR ()
 	case VALTYPE_COMPLEX:
 		tmp.Format(L"%g+%gi", m_Complex.re, m_Complex.im);
 		m_Buf.Clear();
-		m_Buf.Apend((LPBYTE)(LPCWSTR)tmp, tmp.GetLength());
+		m_Buf.Apend((LPBYTE)(LPCWSTR)tmp, tmp.GetLength() * sizeof(WCHAR));
 		break;
 	case VALTYPE_INT64:
 		tmp.Format(L"%I64d", m_Value.m_Int64);
 		m_Buf.Clear();
-		m_Buf.Apend((LPBYTE)(LPCWSTR)tmp, tmp.GetLength());
+		m_Buf.Apend((LPBYTE)(LPCWSTR)tmp, tmp.GetLength() * sizeof(WCHAR));
 		break;
 	case VALTYPE_STRING:
 		tmp = MbsToUni((LPCSTR)m_Buf);
@@ -3461,8 +3478,11 @@ int CScript::Exec()
 
 		case CM_STR:
 			if ( m_Stack->m_Type == VALTYPE_IDENT )
-				*m_Stack = *((CScriptValue *)*m_Stack);
-			(LPCSTR)(*m_Stack);
+				*m_Stack = m_Stack->GetIndent();
+			if ( m_Stack->m_Type != VALTYPE_STRING && m_Stack->m_Type != VALTYPE_WSTRING && m_Stack->m_Type != VALTYPE_DSTRING ) {
+				CStringA str((LPCSTR)(*m_Stack));
+				*m_Stack = (LPCSTR)str;
+			}
 			break;
 
 		case CM_INC:
