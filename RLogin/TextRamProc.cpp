@@ -4420,7 +4420,9 @@ void CTextRam::fc_DECRSTS(DWORD ch)
 				m_ColTab[Pc] = RGB((Px * RGBMAX + Mx / 2) / Mx, (Py * RGBMAX + My / 2) / My, (Pz * RGBMAX + Mz / 2) / Mz);
 				break;
 			case 9:		// MAX
-				Mh = Mx = Px; My = Py; Mz = Pz;
+				if ( Px > 0 && Py > 0 && Pz > 0 ) {
+					Mh = Mx = Px; My = Py; Mz = Pz;
+				}
 				break;
 			}
 		}
