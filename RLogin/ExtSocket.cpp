@@ -986,7 +986,8 @@ BOOL CExtSocket::SSLInit()
 
 		if ( (hStore = CertOpenSystemStore(0, _T("ROOT"))) != NULL ) {
 			while ( (pContext = CertEnumCertificatesInStore(hStore, pContext)) != NULL ) {
-				if ( (pX509 = d2i_X509(NULL, (const unsigned char **)(&pContext->pbCertEncoded), pContext->cbCertEncoded)) != NULL ) {
+				const unsigned char *pb = pContext->pbCertEncoded;
+				if ( (pX509 = d2i_X509(NULL, &pb, pContext->cbCertEncoded)) != NULL ) {
 					X509_STORE_add_cert(pStore, pX509);
 					X509_free(pX509);
 				}
@@ -1027,6 +1028,23 @@ BOOL CExtSocket::SSLInit()
 			return FALSE;
 	}
 
+	if ( !m_RealHostAddr.IsEmpty() ) {
+		CString host;
+		PunyCodeAdress(m_RealHostAddr, host);
+		if ( host.GetLength() >= 2 && host[0] == _T('[') && host[host.GetLength() - 1] == _T(']') )
+			host = host.Mid(1, host.GetLength() - 2);
+		CStringA hostA = TstrToMbs(host);
+		if ( !hostA.IsEmpty() ) {
+			X509_VERIFY_PARAM *param = SSL_get0_param(m_SSL_pSock);
+			if ( param != NULL && X509_VERIFY_PARAM_set1_ip_asc(param, (LPCSTR)hostA) == 1 ) {
+				// Literal IP address verification configured
+			} else {
+				SSL_set_tlsext_host_name(m_SSL_pSock, (LPCSTR)hostA);
+				SSL_set1_host(m_SSL_pSock, (LPCSTR)hostA);
+			}
+		}
+	}
+
 	return TRUE;
 }
 int CExtSocket::SSLCheck()
@@ -1043,8 +1061,10 @@ int CExtSocket::SSLCheck()
 	BOOL rf = FALSE;
 	const char *errstr;
 
-	if ( (n = SSL_connect(m_SSL_pSock)) < 0 )
-		return SSL_get_error(m_SSL_pSock, n);
+	if ( (n = SSL_connect(m_SSL_pSock)) <= 0 ) {
+		int err = SSL_get_error(m_SSL_pSock, n);
+		return (err == SSL_ERROR_NONE ? SSL_ERROR_SSL : err);
+	}
 
 	cert   = SSL_get_peer_certificate(m_SSL_pSock);
 	result = SSL_get_verify_result(m_SSL_pSock);
