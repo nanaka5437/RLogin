@@ -1030,7 +1030,7 @@ LPCTSTR CRLoginDoc::GetSpecialFolder(LPCTSTR env)
 	for ( n = 0 ; pszDllFile[n] != NULL ; n++ ) {
 		if ( (hDLL = ::LoadLibrary(pszDllFile[n])) != NULL ) {
 			if ( gId == CSIDL_FLAG_PER_USER_INIT ) {
-				PWSTR pPath;
+				PWSTR pPath = NULL;
 				if ( (*(FARPROC*)&pSHGetKnownFolderPath = ::GetProcAddress(hDLL, "SHGetKnownFolderPath")) != NULL ) {
 					switch(nId) {
 					case 0x01:
@@ -1041,8 +1041,11 @@ LPCTSTR CRLoginDoc::GetSpecialFolder(LPCTSTR env)
 						break;
 					}
 				}
-				if ( ret )
-					_tcsncpy(FolderPath, UniToTstr(pPath), MAX_PATH);
+				if ( ret && pPath != NULL ) {
+					_tcsncpy(FolderPath, UniToTstr(pPath), MAX_PATH - 1);
+					FolderPath[MAX_PATH - 1] = _T('\0');
+					::CoTaskMemFree(pPath);
+				}
 #ifdef	_UNICODE
 			} else if ( (*(FARPROC*)&pSHGetSpecialFolderPath = ::GetProcAddress(hDLL, "SHGetSpecialFolderPathW")) != NULL )
 				ret = pSHGetSpecialFolderPath(NULL, FolderPath, nId, FALSE) ? TRUE : FALSE;
