@@ -2807,6 +2807,7 @@ CScriptLex *CScript::Stage02(CScriptLex *lex)
 
 	case LEX_DO:
 		LoopPush();
+		m_Loops->m_bContFwd = TRUE;
 		lex = Stage01(Lex());
 		SetSrcMark(TRUE);
 		if ( lex->m_Type != LEX_WHILE )
@@ -2814,6 +2815,8 @@ CScriptLex *CScript::Stage02(CScriptLex *lex)
 		lex = Lex();
 		if ( lex->m_Type != '(' )
 			THROW(lex);
+		for ( a = 0 ; a < (int)m_Loops->m_ContAddr.GetSize() ; a++ )
+			CodeSetPos(m_Loops->m_ContAddr[a]);
 		lex = Stage03(Lex());
 		if ( lex->m_Type != ')' )
 			THROW(lex);
@@ -2860,6 +2863,7 @@ CScriptLex *CScript::Stage02(CScriptLex *lex)
 
 		CodeAdd(CM_JMP);
 		CodeAddPos(m_Loops->m_StartPos);
+		m_Loops->m_StartPos = b;	// continue
 
 		CodeSetPos(a);
 		lex = Stage01(Lex());
@@ -2903,13 +2907,18 @@ CScriptLex *CScript::Stage02(CScriptLex *lex)
 		SetSrcMark(TRUE);
 		LoopPush();
 		CodeAdd(b == 0 ? CM_FOREACH : CM_EACHWITHKEY);
-		LoopAdd(CodeAddPos(0));
+		a = CodeAddPos(0);
+		b = (b == 0 ? 3 : 4);		// counter, (key), value, array
+		m_Loops->m_StackUse = b;
 		
 		lex = Stage01(Lex());
 		SetSrcMark(TRUE);
 		CodeAdd(CM_JMP);
 		CodeAddPos(m_Loops->m_StartPos);
-		LoopPop();
+		LoopPop();					// break
+		while ( b-- > 0 )
+			CodeAdd(CM_POP);
+		CodeSetPos(a);
 		break;
 
 	case LEX_RETURN:
@@ -2917,6 +2926,13 @@ CScriptLex *CScript::Stage02(CScriptLex *lex)
 		if ( lex->m_Type != ';' )
 			THROW(lex);
 		SetSrcMark(TRUE);
+		a = 0;
+		for ( CScriptLoop *lp = m_Loops ; lp != NULL ; lp = lp->m_Next )
+			a += lp->m_StackUse;
+		if ( a > 0 ) {
+			CodeAdd(CM_DROP);
+			CodeAddPos(a);
+		}
 		CodeAdd(CM_RET);
 		lex = Lex();
 		break;
@@ -2936,11 +2952,21 @@ CScriptLex *CScript::Stage02(CScriptLex *lex)
 		lex = Lex();
 		if ( lex->m_Type != ';' )
 			THROW(lex);
-		if ( m_Loops == NULL || m_Loops->m_StartPos == (-1) )
-			THROW(lex);
-		SetSrcMark(TRUE);
-		CodeAdd(CM_JMP);
-		CodeAddPos(m_Loops->m_StartPos);
+		{
+			CScriptLoop *lp = m_Loops;
+			for ( a = 0 ; lp != NULL && lp->m_StartPos == (-1) ; lp = lp->m_Next )
+				a += lp->m_StackUse;		// leave switch
+			if ( lp == NULL )
+				THROW(lex);
+			SetSrcMark(TRUE);
+			while ( a-- > 0 )
+				CodeAdd(CM_POP);
+			CodeAdd(CM_JMP);
+			if ( lp->m_bContFwd )
+				lp->m_ContAddr.Add(CodeAddPos(0));
+			else
+				CodeAddPos(lp->m_StartPos);
+		}
 		lex = Lex();
 		break;
 
@@ -2958,11 +2984,20 @@ CScriptLex *CScript::Stage02(CScriptLex *lex)
 			THROW(lex);
 		LoopPush();
 		m_Loops->m_StartPos = (-1);
+		m_Loops->m_StackUse = 1;
 		CodeAdd(CM_PUSH);
 		CodeAdd(CM_JMP);
 		m_Loops->m_CaseAddr = CodeAddPos(0);
 		lex = Stage01(Lex());
-		if ( m_Loops->m_CaseAddr != (-1) )
+		if ( m_Loops->m_DefAddr != (-1) ) {
+			CodeAdd(CM_JMP);
+			a = CodeAddPos(0);
+			if ( m_Loops->m_CaseAddr != (-1) )
+				CodeSetPos(m_Loops->m_CaseAddr);
+			CodeAdd(CM_JMP);
+			CodeAddPos(m_Loops->m_DefAddr);
+			CodeSetPos(a);
+		} else if ( m_Loops->m_CaseAddr != (-1) )
 			CodeSetPos(m_Loops->m_CaseAddr);
 		LoopPop();
 		CodeAdd(CM_POP);
@@ -2993,10 +3028,7 @@ CScriptLex *CScript::Stage02(CScriptLex *lex)
 	case LEX_DEFAULT:
 		if ( m_Loops == NULL )
 			THROW(lex);
-		if ( m_Loops->m_CaseAddr != (-1) ) {
-			CodeSetPos(m_Loops->m_CaseAddr);
-			m_Loops->m_CaseAddr = (-1);
-		}
+		m_Loops->m_DefAddr = CodePos();
 		lex = Lex();
 		if ( lex->m_Type != ':' )
 			THROW(lex);
@@ -3007,6 +3039,7 @@ CScriptLex *CScript::Stage02(CScriptLex *lex)
 		{
 			CScriptValue *sp;
 			CScriptValue local;
+			CScriptLoop *loops = m_Loops;
 
 			lex = Lex();
 			if ( lex->m_Type != LEX_LABEL && lex->m_Type != LEX_LABELA )
@@ -3043,9 +3076,11 @@ CScriptLex *CScript::Stage02(CScriptLex *lex)
 			m_Class = sp;
 			local.m_Next = m_Local;
 			m_Local = &local;
+			m_Loops = NULL;
 
 			lex = Stage01(Lex());
 
+			m_Loops = loops;
 			m_Local = m_Local->m_Next;
 			m_Class = m_Class->m_Next;
 
@@ -4003,6 +4038,13 @@ int CScript::Exec()
 			sp = &((*(m_Stack->m_Next))[(LPCTSTR)NULL]);
 			*sp = *m_Stack;
 			sp->m_Index.Empty();
+			break;
+
+		case CM_DROP:						// remove entries below the top
+			for ( n = m_Code[m_CodePos++] ; n > 0 && (sp = m_Stack->m_Next) != NULL ; n-- ) {
+				m_Stack->m_Next = sp->m_Next;
+				delete sp;
+			}
 			break;
 
 		case CM_FOREACH:
