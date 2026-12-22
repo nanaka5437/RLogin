@@ -2076,7 +2076,8 @@ void Cssh::ChannelClose(int id, int nStat)
 	CFifoChannel *pChan = GetFifoChannel(id);
 	CBuffer tmp;
 
-	ASSERT(pChan != NULL);
+	if ( pChan == NULL )
+		return;
 
 #define	SendChanMsg(msg) { tmp.Clear(); tmp.Put8Bit(msg); tmp.Put32Bit(pChan->m_RemoteID); SendPacket2(&tmp); }
 
@@ -5513,7 +5514,7 @@ int Cssh::SSH2MsgChannelOpenReply(CBuffer *bp, int type)
 int Cssh::SSH2MsgChannelClose(CBuffer *bp)
 {
 	int id = bp->Get32Bit();
-	CFifoChannel *pChan = GetFifoChannel(id);
+	CFifoChannel *pChan = (id < 0 ? NULL : GetFifoChannel(id));
 
 	if ( pChan == NULL || (pChan->m_Status & CHAN_OPEN_LOCAL) == 0 )
 		return (-1);
@@ -5526,7 +5527,7 @@ int Cssh::SSH2MsgChannelClose(CBuffer *bp)
 int Cssh::SSH2MsgChannelData(CBuffer *bp, int type)
 {
 	int id = bp->Get32Bit();
-	CFifoChannel *pChan = GetFifoChannel(id);
+	CFifoChannel *pChan = (id < 0 ? NULL : GetFifoChannel(id));
 	CBuffer tmp;
 
 	if ( pChan == NULL || (pChan->m_Status & CHAN_OPEN_LOCAL) == 0 )
@@ -5542,7 +5543,7 @@ int Cssh::SSH2MsgChannelData(CBuffer *bp, int type)
 int Cssh::SSH2MsgChannelEof(CBuffer *bp)
 {
 	int id = bp->Get32Bit();
-	CFifoChannel *pChan = GetFifoChannel(id);
+	CFifoChannel *pChan = (id < 0 ? NULL : GetFifoChannel(id));
 
 	if ( pChan == NULL || (pChan->m_Status & CHAN_OPEN_LOCAL) == 0 )
 		return (-1);
@@ -5555,7 +5556,7 @@ int Cssh::SSH2MsgChannelAdjust(CBuffer *bp)
 {
 	int len;
 	int id = bp->Get32Bit();
-	CFifoChannel *pChan = GetFifoChannel(id);
+	CFifoChannel *pChan = (id < 0 ? NULL : GetFifoChannel(id));
 
 	if ( pChan == NULL || (pChan->m_Status & CHAN_OPEN_LOCAL) == 0 )
 		return (-1);
@@ -5573,7 +5574,7 @@ int Cssh::SSH2MsgChannelAdjust(CBuffer *bp)
 int Cssh::SSH2MsgChannelRequesst(CBuffer *bp)
 {
 	int id = bp->Get32Bit();
-	CFifoChannel *pChan = GetFifoChannel(id);
+	CFifoChannel *pChan = (id < 0 ? NULL : GetFifoChannel(id));
 	int reply;
 	CStringA str;
 	CBuffer tmp;
@@ -5621,6 +5622,9 @@ int Cssh::SSH2MsgChannelRequestReply(CBuffer *bp, int type)
 		return 0;
 	num = m_ChnReqMap.GetAt(0);
 	m_ChnReqMap.RemoveAt(0);
+
+	if ( id < 0 || GetFifoChannel(id) == NULL )
+		return 0;
 
 	switch(num) {
 	case CHAN_REQ_PTY:		// pty-req
