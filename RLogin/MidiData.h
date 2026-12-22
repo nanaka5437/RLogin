@@ -2,6 +2,7 @@
 
 #include <mmsystem.h>
 #include <afxmt.h>
+#include <map>
 
 //////////////////////////////////////////////////////////////////////
 // CMidiData クラスのインターフェイス
@@ -14,6 +15,7 @@
 #define	MML_VALUEMAX		0x00FFFFFF
 #define	MML_NESTMAX			64
 #define	MML_JOINTMAX		256
+#define	MML_JOINTWORK		65536
 #define	MML_BARLINEMAX		10
 
 class CMemBuffer : public CObject
@@ -73,6 +75,14 @@ public:
 	class CNode *m_Now;
 	int m_nTrack;
 	DWORD m_ActiveCh;
+
+	// the last event of every position, and the note off and pitch bend events
+	typedef std::multimap<std::pair<DWORD, DWORD>, CNode *> CNodeFind;
+	std::map<DWORD, CNode *> m_LastMap;
+	CNodeFind m_FindMap;
+	CNode *m_pTop;
+
+	static BOOL FindKey(CNode *pNode, DWORD &key);
 
 	CNode *NewNode();
 	void FreeNode(CNode *pNode);
@@ -149,6 +159,7 @@ public:
 	int m_mmlValue;
 	LPCSTR m_mmlStr;
 	int m_mmlNest;
+	int m_JointWork;
 	CWordArray m_mmlParam;
 	int m_mmlPos[16];
 	int m_mmlBase[16];
