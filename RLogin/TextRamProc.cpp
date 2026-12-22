@@ -5242,6 +5242,14 @@ void CTextRam::fc_OSCEXE(DWORD ch)
 					work.Base64Encode(clip.GetPtr(), clip.GetSize());
 				} else
 					((CMainFrame *)AfxGetMainWnd())->SetStatusText(CStringLoad(IDS_DISCLIPBOARDREAD));
+				{
+					CString sel;
+					for ( LPCTSTR s = tmp ; *s != _T('\0') ; s++ ) {
+						if ( _tcschr(_T("scpq01234567"), *s) != NULL && sel.GetLength() < 16 )
+							sel += *s;
+					}
+					tmp = sel;
+				}
 				if ( tmp.IsEmpty() )
 					tmp = _T("s0");
 				UNGETSTR(_T("%s52;%s;%s%s"), m_RetChar[RC_OSC], tmp, (LPCTSTR)work, (ch == 0x07 ? _T("\007") : m_RetChar[RC_ST]));
