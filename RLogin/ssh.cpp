@@ -718,7 +718,7 @@ void Cssh::OnRecvSocket(void* lpBuf, int nBufLen, int nFlags)
 				m_DecCip.Cipher(m_Incom.GetPtr(), m_DecCip.GetBlockSize(), &m_InPackBuf);
 				m_Incom.Consume(m_DecCip.GetBlockSize());
 				m_InPackLen = m_InPackBuf.PTR32BIT(m_InPackBuf.GetPtr());
-				if ( m_InPackLen < 5 || m_InPackLen > (256 * 1024) ) {
+				if ( m_InPackLen < 5 || m_InPackLen > (256 * 1024) || m_InPackLen < (m_DecCip.GetBlockSize() - 4) ) {
 					m_Incom.Clear();
 					SendDisconnect2(1, "Packet Len Error");
 					throw _T("ssh2 packet length error");
@@ -736,7 +736,6 @@ void Cssh::OnRecvSocket(void* lpBuf, int nBufLen, int nFlags)
 				m_DecMac.Compute(m_RecvPackSeq, bp->GetPtr(), bp->GetSize(), &tmp);
 				m_InPackLen = bp->Get32Bit();
 				m_InPackPad = bp->Get8Bit();
-				bp->ConsumeEnd(m_InPackPad);
 				if ( m_DecMac.GetBlockSize() > 0 ) {
 					if ( CRYPTO_memcmp(tmp.GetPtr(), m_Incom.GetPtr(), m_DecMac.GetBlockSize()) != 0 ) {
 						SendDisconnect2(1, "MAC Error");
@@ -744,6 +743,12 @@ void Cssh::OnRecvSocket(void* lpBuf, int nBufLen, int nFlags)
 					}
 					m_Incom.Consume(m_DecMac.GetBlockSize());
 				}
+				if ( m_InPackPad >= m_InPackLen ) {
+					m_Incom.Clear();
+					SendDisconnect2(1, "Packet Padding Error");
+					throw _T("ssh2 packet padding error");
+				}
+				bp->ConsumeEnd(m_InPackPad);
 				cmp.Clear();
 				m_DecCmp.UnCompress(bp->GetPtr(), bp->GetSize(), &cmp);
 				bp = &cmp;
@@ -782,6 +787,11 @@ void Cssh::OnRecvSocket(void* lpBuf, int nBufLen, int nFlags)
 				m_Incom.Consume(rlen);
 				m_InPackLen = tmp.Get32Bit();
 				m_InPackPad = tmp.Get8Bit();
+				if ( m_InPackPad >= m_InPackLen ) {
+					m_Incom.Clear();
+					SendDisconnect2(1, "Packet Padding Error");
+					throw _T("ssh2 packet padding error");
+				}
 				tmp.ConsumeEnd(m_InPackPad);
 				m_InPackBuf.Clear();
 				m_DecCmp.UnCompress(tmp.GetPtr(), tmp.GetSize(), &m_InPackBuf);
@@ -825,6 +835,11 @@ void Cssh::OnRecvSocket(void* lpBuf, int nBufLen, int nFlags)
 				}
 				m_InPackLen = dec.Get32Bit();
 				m_InPackPad = dec.Get8Bit();
+				if ( m_InPackPad >= m_InPackLen ) {
+					m_Incom.Clear();
+					SendDisconnect2(1, "Packet Padding Error");
+					throw _T("ssh2 packet padding error");
+				}
 				dec.ConsumeEnd(m_InPackPad);
 				m_InPackBuf.Clear();
 				m_DecCmp.UnCompress(dec.GetPtr(), dec.GetSize(), &m_InPackBuf);
@@ -863,6 +878,11 @@ void Cssh::OnRecvSocket(void* lpBuf, int nBufLen, int nFlags)
 				m_Incom.Consume(rlen);
 				m_InPackLen = tmp.Get32Bit();
 				m_InPackPad = tmp.Get8Bit();
+				if ( m_InPackPad >= m_InPackLen ) {
+					m_Incom.Clear();
+					SendDisconnect2(1, "Packet Padding Error");
+					throw _T("ssh2 packet padding error");
+				}
 				tmp.ConsumeEnd(m_InPackPad);
 				m_InPackBuf.Clear();
 				m_DecCmp.UnCompress(tmp.GetPtr(), tmp.GetSize(), &m_InPackBuf);
