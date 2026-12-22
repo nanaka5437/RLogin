@@ -3755,7 +3755,10 @@ void CGrapWnd::AddGifAnime(CImage &image, int width, int height, CRect &rect, in
 		return;
 	}
 
-	tmp.CreateEx(width, height, 32, BI_RGB, NULL, CImage::createAlphaChannel);
+	if ( !tmp.CreateEx(width, height, 32, BI_RGB, NULL, CImage::createAlphaChannel) ) {
+		image.Destroy();
+		return;
+	}
 
 	if ( (n = (int)m_GifAnime.GetSize() - 1) >= 0 && motd != 2 ) {
 		// 前画像を背景に
@@ -3817,10 +3820,17 @@ void CGrapWnd::AddGifAnime(CImage &image, int width, int height, CRect &rect, in
 		for ( n = 0 ; n < maxidx ; n++ )
 			paltab[n].rgbReserved = 255;
 
+		int mx = (rect.Width()  < image.GetWidth()  ? rect.Width()  : image.GetWidth());
+		int my = (rect.Height() < image.GetHeight() ? rect.Height() : image.GetHeight());
+		if ( mx > (width - rect.left) )
+			mx = width - rect.left;
+		if ( my > (height - rect.top) )
+			my = height - rect.top;
+
 		switch(image.GetBPP()) {
 		case 1:
-			for ( int y = 0 ; y < rect.Height() ; y++ ) {
-				for ( int x = 0 ; x < rect.Width() ; x++ ) {
+			for ( int y = 0 ; y < my ; y++ ) {
+				for ( int x = 0 ; x < mx ; x++ ) {
 					BYTE *s = (BYTE *)image.GetPixelAddress(x, y);
 					if ( (idx = *s & (1 << (x % 8))) != trsidx && idx < maxidx ) {
 						RGBQUAD *p = (RGBQUAD *)tmp.GetPixelAddress(rect.left + x, rect.top + y);
@@ -3830,8 +3840,8 @@ void CGrapWnd::AddGifAnime(CImage &image, int width, int height, CRect &rect, in
 			}
 			break;
 		case 2:
-			for ( int y = 0 ; y < rect.Height() ; y++ ) {
-				for ( int x = 0 ; x < rect.Width() ; x++ ) {
+			for ( int y = 0 ; y < my ; y++ ) {
+				for ( int x = 0 ; x < mx ; x++ ) {
 					BYTE *s = (BYTE *)image.GetPixelAddress(x, y);
 					if ( (idx = *s & (3 << (x % 4))) != trsidx && idx < maxidx ) {
 						RGBQUAD *p = (RGBQUAD *)tmp.GetPixelAddress(rect.left + x, rect.top + y);
@@ -3841,8 +3851,8 @@ void CGrapWnd::AddGifAnime(CImage &image, int width, int height, CRect &rect, in
 			}
 			break;
 		case 4:
-			for ( int y = 0 ; y < rect.Height() ; y++ ) {
-				for ( int x = 0 ; x < rect.Width() ; x++ ) {
+			for ( int y = 0 ; y < my ; y++ ) {
+				for ( int x = 0 ; x < mx ; x++ ) {
 					BYTE *s = (BYTE *)image.GetPixelAddress(x, y);
 					if ( (idx = *s & (15 << (x % 2))) != trsidx && idx < maxidx ) {
 						RGBQUAD *p = (RGBQUAD *)tmp.GetPixelAddress(rect.left + x, rect.top + y);
@@ -3852,8 +3862,8 @@ void CGrapWnd::AddGifAnime(CImage &image, int width, int height, CRect &rect, in
 			}
 			break;
 		case 8:
-			for ( int y = 0 ; y < rect.Height() ; y++ ) {
-				for ( int x = 0 ; x < rect.Width() ; x++ ) {
+			for ( int y = 0 ; y < my ; y++ ) {
+				for ( int x = 0 ; x < mx ; x++ ) {
 					BYTE *s = (BYTE *)image.GetPixelAddress(x, y);
 					if ( (idx = *s) != trsidx && idx < maxidx ) {
 						RGBQUAD *p = (RGBQUAD *)tmp.GetPixelAddress(rect.left + x, rect.top + y);
