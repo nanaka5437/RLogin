@@ -1328,6 +1328,7 @@ public:
 	CStringD m_SimpStr;
 	DWORD m_SimpPos;
 	int m_SimpLen;
+	CDWordArray m_SimpIdx;
 	COLORREF m_MarkColor;
 
 	void HisRegCheck(DWORD ch, DWORD pos);

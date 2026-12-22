@@ -2824,9 +2824,26 @@ void CTextRam::HisRegCheck(DWORD ch, DWORD pos)
 	CRegExRes res;
 
 	if ( m_bSimpSerch ) {
+		// on a mismatch keep the longest end of the text so far that starts the search text
+		while ( m_SimpLen > 0 && m_SimpStr[m_SimpLen] != (DCHAR)ch ) {
+			int i, n;
+			for ( n = 1 ; n < m_SimpLen ; n++ ) {
+				for ( i = 0 ; (n + i) < m_SimpLen && m_SimpStr[i] == m_SimpStr[n + i] ; )
+					i++;
+				if ( (n + i) >= m_SimpLen )
+					break;
+			}
+			m_SimpIdx.RemoveAt(0, n);
+			m_SimpLen -= n;
+			m_SimpPos = 0xFFFFFFFF;
+			for ( i = 0 ; i < m_SimpLen && m_SimpPos == 0xFFFFFFFF ; i++ )
+				m_SimpPos = m_SimpIdx[i];
+		}
+
 		if ( m_SimpStr[m_SimpLen] == (DCHAR)ch ) {
 			if ( m_SimpPos == 0xFFFFFFFF )
 				m_SimpPos = pos;
+			m_SimpIdx.Add(pos);
 			m_SimpLen++;
 			if ( m_SimpStr[m_SimpLen] == _T('\0') ) {
 				if ( m_SimpPos != 0xFFFFFFFF ) {
@@ -2835,10 +2852,12 @@ void CTextRam::HisRegCheck(DWORD ch, DWORD pos)
 				}
 				m_SimpPos = 0xFFFFFFFF;
 				m_SimpLen = 0;
+				m_SimpIdx.RemoveAll();
 			}
 		} else {
 			m_SimpPos = 0xFFFFFFFF;
 			m_SimpLen = 0;
+			m_SimpIdx.RemoveAll();
 		}
 
 	} else {
@@ -2879,9 +2898,12 @@ int CTextRam::HisRegMark(LPCTSTR str, BOOL bRegEx)
 		return 0;
 	}
 
+	HisMarkClear();
+
 	m_SimpStr = str;
 	m_SimpPos = 0xFFFFFFFF;
 	m_SimpLen = 0;
+	m_SimpIdx.RemoveAll();
 	m_bSimpSerch = TRUE;
 
 	if ( bRegEx ) {
