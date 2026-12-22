@@ -10,6 +10,92 @@
 #include "TraceDlg.h"
 
 //////////////////////////////////////////////////////////////////////
+// keeps the state of the parser while a row is shown
+
+class CTraceParser
+{
+public:
+	CTextRam &m_Ram;
+	int m_Stage;
+	int m_StPos;
+	int m_Stack[16];
+	DWORD m_BackChar;
+	DWORD m_SurroChar;
+	int m_BackMode;
+	int m_Status;
+	int m_CodeLen;
+	CParaIndex m_AnsiPara;
+	int m_OscMode;
+	int m_OscLast;
+	CBuffer m_OscPara;
+	int m_DcsStat;
+	BOOL m_RetSync;
+	int m_bOscActive;
+	int m_IntCounter;
+	LPCTSTR m_OscName;
+	CGrapWnd *m_pWorkGrapWnd;
+
+	CTraceParser(CTextRam &ram);
+	~CTraceParser();
+};
+
+CTraceParser::CTraceParser(CTextRam &ram) : m_Ram(ram)
+{
+	m_Stage        = ram.m_Stage;
+	m_StPos        = ram.m_StPos;
+	memcpy(m_Stack, ram.m_Stack, sizeof(m_Stack));
+	m_BackChar     = ram.m_BackChar;
+	m_SurroChar    = ram.m_SurroChar;
+	m_BackMode     = ram.m_BackMode;
+	m_Status       = ram.m_Status;
+	m_CodeLen      = ram.m_CodeLen;
+	m_AnsiPara     = ram.m_AnsiPara;
+	m_OscMode      = ram.m_OscMode;
+	m_OscLast      = ram.m_OscLast;
+	m_OscPara      = ram.m_OscPara;
+	m_DcsStat      = ram.m_DcsStat;
+	m_RetSync      = ram.m_RetSync;
+	m_bOscActive   = ram.m_bOscActive;
+	m_IntCounter   = ram.m_IntCounter;
+	m_OscName      = ram.m_OscName;
+	m_pWorkGrapWnd = ram.m_pWorkGrapWnd;
+
+	// back to plain text
+	ram.m_pWorkGrapWnd = NULL;
+	if ( ram.m_StPos > 0 ) {
+		ram.m_StPos = 0;
+		ram.fc_Case(ram.m_Stack[0]);
+	}
+}
+CTraceParser::~CTraceParser()
+{
+	if ( m_Ram.m_pWorkGrapWnd != NULL )
+		m_Ram.m_pWorkGrapWnd->DestroyWindow();
+
+	m_Ram.m_StPos        = m_StPos;
+	memcpy(m_Ram.m_Stack, m_Stack, sizeof(m_Stack));
+	m_Ram.fc_Case(m_Stage);
+	m_Ram.m_BackChar     = m_BackChar;
+	m_Ram.m_SurroChar    = m_SurroChar;
+	m_Ram.m_BackMode     = m_BackMode;
+	m_Ram.m_Status       = m_Status;
+	m_Ram.m_CodeLen      = m_CodeLen;
+	m_Ram.m_AnsiPara     = m_AnsiPara;
+	m_Ram.m_OscMode      = m_OscMode;
+	m_Ram.m_OscLast      = m_OscLast;
+	m_Ram.m_OscPara      = m_OscPara;
+	m_Ram.m_DcsStat      = m_DcsStat;
+	m_Ram.m_RetSync      = m_RetSync;
+	m_Ram.m_bOscActive   = m_bOscActive;
+	m_Ram.m_IntCounter   = m_IntCounter;
+	m_Ram.m_OscName      = m_OscName;
+	m_Ram.m_pWorkGrapWnd = m_pWorkGrapWnd;
+
+	if ( m_Ram.m_pDocument != NULL && m_Ram.m_bIntTimer )
+		m_Ram.m_pDocument->UpdateAllViews(NULL, UPDATE_CANCELBTN, NULL);
+}
+
+//////////////////////////////////////////////////////////////////////
 // CTraceDlg ダイアログ
 
 IMPLEMENT_DYNAMIC(CTraceDlg, CDialogExt)
@@ -373,6 +459,8 @@ void CTraceDlg::OnLvnItemchangedList(NMHDR *pNMHDR, LRESULT *pResult)
 
 	if ( m_pSave == NULL )
 		m_pSave = m_pDocument->m_TextRam.GETSAVERAM(SAVEMODE_ALL);
+
+	CTraceParser parser(m_pDocument->m_TextRam);
 
 	for ( n = num ; n > 0 ; n-- ) {
 		np = (CTraceNode *)(m_List.GetItemData(n));
