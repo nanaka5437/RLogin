@@ -5449,11 +5449,11 @@ void CRLoginApp::SetVoiceListCombo(CComboBox *pCombo)
 		if ( SUCCEEDED(SpGetDescription((ISpObjectToken *)m_VoiceList[n], &desc)) ) {
 			if ( pCombo->FindStringExact((-1), UniToTstr(desc)) == CB_ERR )
 				pCombo->AddString(UniToTstr(desc));
-
-			if ( VoiceDesc.Compare(desc) == 0 )
-				pCombo->SetCurSel(n);
 		}
 	}
+
+	if ( (n = pCombo->FindStringExact((-1), VoiceDesc)) != CB_ERR )
+		pCombo->SetCurSel(n);
 }
 void CRLoginApp::SetVoice(LPCTSTR str, long rate)
 {
