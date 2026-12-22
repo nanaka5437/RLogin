@@ -2427,6 +2427,18 @@ void CRLoginDoc::SocketClose()
 {
 	SetSleepReq(SLEEPSTAT_CLOSE);
 
+	// what is left of a delayed paste must not go to the next connection
+	DelaySendAbort();
+	m_DelayBuf.Clear();
+	m_bDelayPast = FALSE;
+	m_DelayLen = 0;
+
+	if ( m_DelayFlag != DELAY_NON ) {
+		m_pMainWnd->DelTimerEvent(this);
+		m_TimerIdLine = m_TimerIdRecv = m_TimerIdCrLf = 0;
+		m_DelayFlag = DELAY_NON;
+	}
+
 	if ( m_pSock == NULL )
 		return;
 
