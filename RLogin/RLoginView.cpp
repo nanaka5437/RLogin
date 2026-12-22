@@ -4183,7 +4183,13 @@ void CRLoginView::OnSearchReg()
 	dlg.m_pDoc = pDoc;
 	dlg.m_SearchStr = pDoc->m_SearchStr;
 
-	if ( dlg.DoModal() != IDOK ) {
+	// the dialog uses the document, so it must not be closed meanwhile
+	BOOL bSave = pDoc->m_bSaveCheck;
+	pDoc->m_bSaveCheck = TRUE;
+	INT_PTR rs = dlg.DoModal();
+	pDoc->m_bSaveCheck = bSave;
+
+	if ( rs != IDOK ) {
 		pDoc->m_TextRam.HisRegMark(NULL, FALSE);
 		InvalidateFullText();
 		return;
