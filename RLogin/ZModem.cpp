@@ -215,7 +215,7 @@ int CZModem::Send_blk(FILE *fp, int bk, int len, int crcopt, int hd)
 				str.Format("%I64d %I64o %o", st.st_size, st.st_mtime, st.st_mode);
 				if ( (strlen(tmp) + strlen(str) + 2) < 1024 )
 					strcpy(tmp + sz, str);
-				while ( tmp[sz++] != '\0' ) ;
+				while ( sz < (int)sizeof(tmp) && tmp[sz++] != '\0' ) ;
 			}
 		}
 		if ( sz <= 128 ) {
