@@ -934,7 +934,7 @@ void CGrapWnd::Copy(CGrapWnd *pWnd)
 
 #define	LRGB(n)		RGB(n * 255 / 100, n * 255 / 100, n * 255 / 100)
 #define	XRGB(r,g,b)	RGB(r * 255 / 100, g * 255 / 100, b * 255 / 100)
-#define	HRGB(f,c)	RGB((GetRValue(f) + GetRValue(c)) / 2, (GetGValue(f) + GetGValue(c)) / 2, (GetBValue(c) + GetBValue(c)) / 2)
+#define	HRGB(f,c)	RGB((GetRValue(f) + GetRValue(c)) / 2, (GetGValue(f) + GetGValue(c)) / 2, (GetBValue(f) + GetBValue(c)) / 2)
 
 static const CGrapWnd::ReGISPROC	BasicCmd[] = {
 		//				c<num>					c[x,y]					c(...)					c"..."					c
@@ -3009,7 +3009,7 @@ void CGrapWnd::SixelResize()
 
 	SecDC.CreateCompatibleDC(&m_SixelTempDC);
 	pOldSecMap = (CBitmap *)SecDC.SelectObject(&(m_Bitmap[n]));
-	SecDC.FillSolidRect(0, 0, m_MaxX, m_MaxX, m_SixelBackColor);
+	SecDC.FillSolidRect(0, 0, m_MaxX, m_MaxY, m_SixelBackColor);
 	SecDC.BitBlt(0, 0, m_MaxX, m_MaxY, &m_SixelTempDC, 0, 0, SRCCOPY);
 	SecDC.SelectObject(pOldSecMap);
 	SecDC.DeleteDC();
@@ -3075,6 +3075,8 @@ void CGrapWnd::SixelData(int ch)
 			} else if ( ch == '-' ) {		// DECGNL Graphics Next Line				-
 				m_SixelPointX   = 0;
 				m_SixelPointY  += 6;
+				if ( m_SixelPointY > GRAPMAX_Y )
+					m_SixelPointY = GRAPMAX_Y;
 				m_SixelRepCount = 1;
 
 				m_BlockX = (m_SixelWidth  * m_AspX / ASP_DIV + m_CellX - 1) / m_CellX;
@@ -3084,8 +3086,8 @@ void CGrapWnd::SixelData(int ch)
 
 				if ( !m_DspFlag && (clock() - m_StartClock) >= 500 && m_BlockTop < m_BlockY && !m_pTextRam->IsOptEnable(TO_DECSDM) ) {
 					if ( m_pIndexMap != NULL ) {
-						while ( m_SixelIndexY < m_SixelPointY ) {
-							for ( int x = 0 ; x < m_SixelWidth ; x++ )
+						while ( m_SixelIndexY < m_SixelPointY && m_SixelIndexY < m_MaxY ) {
+							for ( int x = 0 ; x < m_SixelWidth && x < m_MaxX ; x++ )
 								m_SixelTempDC.SetPixelV(x, m_SixelIndexY, m_ColMap[m_pIndexMap[x + m_SixelIndexY * m_MaxX]]);
 							m_SixelIndexY++;
 						}
@@ -3129,18 +3131,18 @@ void CGrapWnd::SixelData(int ch)
 
 			} else if ( ch >= '?' && ch <= '\x7E' ) {
 
-				if ( m_MaxX < (m_SixelPointX + m_SixelRepCount) || m_MaxY < (m_SixelPointY + 6) ) {
-					while ( m_MaxX < (m_SixelPointX + m_SixelRepCount) )
-						m_MaxX *= 2;
-					while ( m_MaxY < (m_SixelPointY + 6) )
-						m_MaxY *= 2;
-
-					if ( m_MaxX > GRAPMAX_X )
-						m_MaxX = GRAPMAX_X;
-					if ( m_MaxY > GRAPMAX_Y )
-						m_MaxY = GRAPMAX_Y;
-
-					SixelResize();
+				{
+					long long reqX = (long long)m_SixelPointX + (long long)m_SixelRepCount;
+					long long reqY = (long long)m_SixelPointY + 6;
+					int targetX = (reqX > GRAPMAX_X ? GRAPMAX_X : (reqX < 0 ? 0 : (int)reqX));
+					int targetY = (reqY > GRAPMAX_Y ? GRAPMAX_Y : (reqY < 0 ? 0 : (int)reqY));
+					if ( m_MaxX < targetX || m_MaxY < targetY ) {
+						while ( m_MaxX < targetX && m_MaxX < GRAPMAX_X )
+							m_MaxX = (m_MaxX <= 0 ? 1 : (m_MaxX > GRAPMAX_X / 2 ? GRAPMAX_X : m_MaxX * 2));
+						while ( m_MaxY < targetY && m_MaxY < GRAPMAX_Y )
+							m_MaxY = (m_MaxY <= 0 ? 1 : (m_MaxY > GRAPMAX_Y / 2 ? GRAPMAX_Y : m_MaxY * 2));
+						SixelResize();
+					}
 				}
 
 				if ( (bit = ch - '?') <= 0 ) {
@@ -3164,7 +3166,7 @@ void CGrapWnd::SixelData(int ch)
 						m_SixelPointX += 1;
 					}
 
-				} else if ( m_SixelPointX < GRAPMAX_X && m_SixelPointY < GRAPMAX_Y ) {
+				} else if ( m_SixelPointX >= 0 && m_SixelPointX < m_MaxX && m_SixelPointY >= 0 && m_SixelPointY < m_MaxY ) {
 					if ( m_ColMap[m_SixelColorIndex] == m_SixelTransColor )
 						m_SixelTransColor = (-1);
 
@@ -3173,7 +3175,7 @@ void CGrapWnd::SixelData(int ch)
 
 					mask = 0x01;
 					if ( m_SixelRepCount <= 1 ) {
-						for ( i = 0 ; i < 6 ; i++ ) {
+						for ( i = 0 ; i < 6 && (m_SixelPointY + i) < m_MaxY ; i++ ) {
 							if ( (bit & mask) != 0 ) {
 								m_pAlphaMap[m_SixelPointX + m_MaxX * (m_SixelPointY + i)] = m_ColAlpha[m_SixelColorIndex];
 								m_SixelTempDC.SetPixelV(m_SixelPointX, m_SixelPointY + i, m_ColMap[m_SixelColorIndex]);
@@ -3186,22 +3188,25 @@ void CGrapWnd::SixelData(int ch)
 						}
 						m_SixelPointX += 1;
 					} else {
-						for ( i = 0 ; i < 6 ; i++ ) {
+						int rep = m_SixelRepCount;
+						if ( rep > (m_MaxX - m_SixelPointX) )
+							rep = m_MaxX - m_SixelPointX;
+						for ( i = 0 ; i < 6 && (m_SixelPointY + i) < m_MaxY ; i++ ) {
 							if ( (bit & mask) != 0 ) {
-								memset(m_pAlphaMap + m_SixelPointX + m_MaxX * (m_SixelPointY + i), m_ColAlpha[m_SixelColorIndex], m_SixelRepCount);
+								memset(m_pAlphaMap + m_SixelPointX + m_MaxX * (m_SixelPointY + i), m_ColAlpha[m_SixelColorIndex], rep);
 								line = mask << 1;
-								for ( n = 1 ; (i + n) < 6 ; n++ ) {
+								for ( n = 1 ; (i + n) < 6 && (m_SixelPointY + i + n) < m_MaxY ; n++ ) {
 									if ( (bit & line) == 0 )
 										break;
 									line <<= 1;
-									memset(m_pAlphaMap + m_SixelPointX + m_MaxX * (m_SixelPointY + i + n), m_ColAlpha[m_SixelColorIndex], m_SixelRepCount);
+									memset(m_pAlphaMap + m_SixelPointX + m_MaxX * (m_SixelPointY + i + n), m_ColAlpha[m_SixelColorIndex], rep);
 								}
-								m_SixelTempDC.FillSolidRect(m_SixelPointX, m_SixelPointY + i, m_SixelRepCount, n, m_ColMap[m_SixelColorIndex]);
+								m_SixelTempDC.FillSolidRect(m_SixelPointX, m_SixelPointY + i, rep, n, m_ColMap[m_SixelColorIndex]);
 
-								if ( m_SixelWidth <= (m_SixelPointX + m_SixelRepCount - 1)  )
-									m_SixelWidth = m_SixelPointX + m_SixelRepCount - 1 + 1;
+								if ( m_SixelWidth <= (m_SixelPointX + rep - 1) )
+									m_SixelWidth = m_SixelPointX + rep;
 								if ( m_SixelHeight <= (m_SixelPointY + i + n - 1) )
-									m_SixelHeight = m_SixelPointY + i + n - 1 + 1;
+									m_SixelHeight = m_SixelPointY + i + n;
 
 								i += (n - 1);
 								mask <<= (n - 1);
@@ -3212,6 +3217,10 @@ void CGrapWnd::SixelData(int ch)
 					}
 				}
 
+				// m_SixelRepCount <= m_MaxX <= GRAPMAX_X, so the next addition can not overflow
+				if ( m_SixelPointX > GRAPMAX_X )
+					m_SixelPointX = GRAPMAX_X;
+
 				m_SixelRepCount = 1;
 			}
 
@@ -3221,7 +3230,10 @@ void CGrapWnd::SixelData(int ch)
 					m_SixelValueInit = TRUE;
 					m_SixelValue = 0;
 				}
-				m_SixelValue = m_SixelValue * 10 + (ch - '0');
+				if ( m_SixelValue <= (INT_MAX - 9) / 10 )
+					m_SixelValue = m_SixelValue * 10 + (ch - '0');
+				else
+					m_SixelValue = INT_MAX;
 
 			} else if ( ch == ' ' || ch == '\t' ) {
 				m_SixelValueInit = FALSE;
@@ -3256,13 +3268,15 @@ void CGrapWnd::SixelData(int ch)
 				case 2:		// DECGRI
 					if ( m_SixelParam.GetSize() > 0 )
 						m_SixelRepCount = m_SixelParam[0];
-					if ( m_SixelRepCount > m_MaxX )
+					if ( m_SixelRepCount < 1 )
+						m_SixelRepCount = 1;
+					else if ( m_SixelRepCount > m_MaxX )
 						m_SixelRepCount = m_MaxX;
 					break;
 				
 				case 3:		// DECGCI
 					if ( m_SixelParam.GetSize() > 0 )
-						m_SixelColorIndex = m_SixelParam[0] % SIXEL_PALET;
+						m_SixelColorIndex = (int)((unsigned int)m_SixelParam[0] % SIXEL_PALET);
 
 					// Pu ? 1=HLS, 2=RGB, 3=R8G8B8
 					if ( m_SixelParam.GetSize() < 5 || (n = m_SixelParam[1] - 1) < 0 || n > 2 )
