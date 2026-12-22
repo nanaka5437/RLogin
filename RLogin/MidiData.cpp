@@ -469,6 +469,7 @@ CMMLData::CMMLData()
 
 	m_AddStep = 0;
 	m_RandVol = 0;
+	m_JointLevel = 0;
 }
 CMMLData::CMMLData(class CMMLData &data)
 {
@@ -495,6 +496,7 @@ CMMLData::CMMLData(class CMMLData &data)
 
 	m_AddStep = 0;
 	m_RandVol = data.m_RandVol;
+	m_JointLevel = 0;
 }
 CMMLData::~CMMLData()
 {
@@ -515,23 +517,13 @@ void CMMLData::RemoveAll()
 	m_pWork = NULL;
 
 	// ÉlÉXÉgÇ™ê[Ç¢èÍçáÇ™Ç†ÇÈ
-	if ( m_pNext != NULL ) {
-		if ( m_bNest ) {
-			CMMLData *pData = m_pNext;
-			for ( int n = 0 ; n < 64 ; n++ ) {
-				pData->m_bNest = FALSE;
-				if ( pData->m_pNext == NULL )
-					break;
-				pData = pData->m_pNext;
-			}
-			if ( pData->m_pNext != NULL ) {
-				delete pData->m_pNext;
-				pData->m_pNext = NULL;
-			}
-		}
-		delete m_pNext;
-	}
+	CMMLData *pData, *pNext = m_pNext;
 	m_pNext = NULL;
+	while ( (pData = pNext) != NULL ) {
+		pNext = pData->m_pNext;
+		pData->m_pNext = NULL;
+		delete pData;
+	}
 }
 CMMLData *CMMLData::Add(CMMLData *pData)
 {
@@ -572,6 +564,7 @@ const class CMMLData & CMMLData::operator = (class CMMLData &data)
 		delete m_pLink;
 	m_pLink = data.m_pLink;
 	m_pLast = data.m_pLast;
+	m_JointLevel = data.m_JointLevel;
 	data.m_pLink = NULL;
 	data.m_pLast = NULL;
 
@@ -587,6 +580,7 @@ const class CMMLData & CMMLData::operator = (class CMMLData &data)
 
 CMidiData::CMidiData(CWnd *pWnd)
 {
+	m_mmlNest = 0;
 	m_Size = m_Pos = 0;
 	m_PlayMode = 0;
 	m_DivVal = 96;
@@ -939,6 +933,15 @@ BOOL CMidiData::SaveFile(LPCTSTR fileName)
 
 					//		A	A#	B	C	C#	D	D#	E	F	F#	G	G#
 static const int NoteTab[] = {	9,		11,	0,		2,		4,	5,		7		};
+static int MmlRange(__int64 value)
+{
+	if ( value > MML_VALUEMAX )
+		return MML_VALUEMAX;
+	else if ( value < (0 - MML_VALUEMAX) )
+		return (0 - MML_VALUEMAX);
+	return (int)value;
+}
+
 static const LPCSTR NoteName[] = { "c", "c#", "d", "d#", "e", "f", "f#", "g", "g#", "a", "a#", "b" };
 
 int CMidiData::ParseChar()
@@ -986,6 +989,9 @@ int CMidiData::ParseChar()
 				m_mmlValue = m_mmlValue * 16 + (*(m_mmlStr++) - 'a' + 10);
 			else
 				break;
+
+			if ( m_mmlValue > MML_VALUEMAX )
+				m_mmlValue = MML_VALUEMAX;
 		}
 		ch = '0';
 	}
@@ -998,9 +1004,11 @@ int CMidiData::ParseDigit(int ch)
 	//	digit
 	//	( expr )
 
-	if ( ch == '(' ) {
+	if ( ch == '(' && m_mmlNest < MML_NESTMAX ) {
+		m_mmlNest++;
 		if ( (ch = ParseAddSub(ParseChar())) == ')' )
 			ch = ParseChar();
+		m_mmlNest--;
 	} else if ( ch == '0' )
 		ch = ParseChar();
 	else
@@ -1013,14 +1021,18 @@ int CMidiData::ParseSingle(int ch)
 	//	+ expr
 	//	- expr
 
-	if ( ch == '+' ) {
-		ch = ParseSingle(ParseChar());
-	} else if ( ch == '-' ) {
-		ch = ParseSingle(ParseChar());
-		if ( m_mmlValue != MML_NOVALUE )
-			m_mmlValue = 0 - m_mmlValue;
-	} else
-		ch = ParseDigit(ch);
+	BOOL bMinus = FALSE;
+
+	while ( ch == '+' || ch == '-' ) {
+		if ( ch == '-' )
+			bMinus = !bMinus;
+		ch = ParseChar();
+	}
+
+	ch = ParseDigit(ch);
+
+	if ( bMinus && m_mmlValue != MML_NOVALUE )
+		m_mmlValue = 0 - m_mmlValue;
 
 	return ch;
 }
@@ -1037,7 +1049,7 @@ int CMidiData::ParseMulDiv(int ch)
 		if ( ch == '*' && a != MML_NOVALUE ) {
 			ch = ParseSingle(ParseChar());
 			if ( m_mmlValue != MML_NOVALUE )
-				m_mmlValue = a * m_mmlValue;
+				m_mmlValue = MmlRange((__int64)a * m_mmlValue);
 		} else if ( ch == '/' && a != MML_NOVALUE ) {
 			ch = ParseSingle(ParseChar());
 			if ( m_mmlValue != MML_NOVALUE && m_mmlValue != 0 )
@@ -1064,11 +1076,11 @@ int CMidiData::ParseAddSub(int ch)
 		if ( ch == '+' ) {
 			ch = ParseMulDiv(ParseChar());
 			if ( a != MML_NOVALUE && m_mmlValue != MML_NOVALUE )
-				m_mmlValue = a + m_mmlValue;
+				m_mmlValue = MmlRange((__int64)a + m_mmlValue);
 		} else if ( ch == '-' ) {
 			ch = ParseMulDiv(ParseChar());
 			if ( a != MML_NOVALUE && m_mmlValue != MML_NOVALUE )
-				m_mmlValue = a - m_mmlValue;
+				m_mmlValue = MmlRange((__int64)a - m_mmlValue);
 		} else
 			return ch;
 
@@ -1115,7 +1127,7 @@ int CMidiData::ParseStep(int ch)
 	}
 
 	while ( ch == '.' ) {
-		m_mmlValue = m_mmlValue + m_mmlValue / 2;
+		m_mmlValue = MmlRange((__int64)m_mmlValue + m_mmlValue / 2);
 		ch = ParseChar();
 	}
 
@@ -1575,8 +1587,11 @@ int CMidiData::ParseNote(int ch)
 				if ( w < -8192 ) w = -8192;
 				else if ( w > 8191 ) w = 8191;
 
-				step = 6 * ((step + 3) / 6);
-				for ( int n = step ; n >= 0 ; n -= 6 ) {
+				int unit = 6;
+				while ( step / unit > 1024 )
+					unit *= 2;
+				step = unit * ((step + unit / 2) / unit);
+				for ( int n = step ; n >= 0 ; n -= unit ) {
 					pData = new CMMLData(m_mmlData);
 					double d = (step > 0 ? (double)n / (double)step : 0.0);
 					int v = (int)((double)w * (d * d));
@@ -1683,8 +1698,11 @@ int CMidiData::ParseNote(int ch)
 				if ( m_mmlValue != MML_NOVALUE && m_mmlValue > 0 )
 					step = step / m_mmlValue;
 
-				step = 6 * ((step + 3) / 6);
-				for ( int n = 0 ; n <= step ; n += 6 ) {
+				int unit = 6;
+				while ( step / unit > 1024 )
+					unit *= 2;
+				step = unit * ((step + unit / 2) / unit);
+				for ( int n = 0 ; n <= step ; n += unit ) {
 					pData = new CMMLData(m_mmlData);
 					pData->m_Cmd = 0xB0;
 					pData->m_Note = 11;
@@ -1872,13 +1890,19 @@ int CMidiData::ParseNote(int ch)
 			break;
 
 		case '[':
+			if ( m_mmlNest >= MML_NESTMAX )
+				return ch;
 			pData = NULL;
 			save = m_mmlData;
 
 			m_mmlData.m_Octa += nOct; nOct = 0;
 			m_mmlData.m_Velo += nVol; nVol = 0;
 
-			if ( (ch = ParseNote(ParseChar())) == ']' ) {
+			m_mmlNest++;
+			ch = ParseNote(ParseChar());
+			m_mmlNest--;
+
+			if ( ch == ']' ) {
 				int ofs = 0;
 				for ( ; ; ) {
 					ch = ParseChar();
@@ -1907,13 +1931,19 @@ int CMidiData::ParseNote(int ch)
 			break;
 
 		case '{':
+			if ( m_mmlNest >= MML_NESTMAX )
+				return ch;
 			pData = NULL;
 			save = m_mmlData;
 
 			m_mmlData.m_Octa += nOct; nOct = 0;
 			m_mmlData.m_Velo += nVol; nVol = 0;
 
-			if ( (ch = ParseNote(ParseChar())) == '}' ) {
+			m_mmlNest++;
+			ch = ParseNote(ParseChar());
+			m_mmlNest--;
+
+			if ( ch == '}' ) {
 				ch = ParseStep(ParseChar());
 				pData = new CMMLData;
 				*pData = m_mmlData;
@@ -1981,9 +2011,13 @@ CMMLData *CMidiData::JointData(CMMLData *pLast, CMMLData *pData, int nTai)
 		}
 	}
 
+	if ( pLast->m_JointLevel >= MML_JOINTMAX )
+		return m_mmlData.Add(pData);
+
 	CMMLData *pTemp = new CMMLData;
 	*pTemp = *pLast;
 
+	pLast->m_JointLevel++;
 	pLast->m_Cmd = 0x30;
 	pLast->m_Note = nTai;
 	pLast->m_Step = pLast->m_Step + pData->m_Step;
