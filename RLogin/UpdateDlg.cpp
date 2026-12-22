@@ -24,6 +24,9 @@ CUpdateDlg::CUpdateDlg(CWnd* pParent /*=NULL*/)
 
 	m_FileName = _T("");
 	m_Jobs = m_DoExec & 0x7F;
+
+	// closed without a choice: leave the file alone
+	m_DoExec = UDO_NOUPDATE;
 }
 
 void CUpdateDlg::DoDataExchange(CDataExchange* pDX)
