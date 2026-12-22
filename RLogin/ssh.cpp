@@ -4265,11 +4265,14 @@ int Cssh::HostVerifyKey(CBuffer *sign, CBuffer *addb, CBuffer *skey, const EVP_M
 	if ( (md_ctx = EVP_MD_CTX_new()) == NULL ||
 		 EVP_DigestInit(md_ctx, evp_md) == 0 ||
 		 EVP_DigestUpdate(md_ctx, b.GetPtr(), b.GetSize()) == 0 ||
-		 EVP_DigestFinal(md_ctx, hash, &hashlen) == 0 )
+		 EVP_DigestFinal(md_ctx, hash, &hashlen) == 0 ) {
+		if ( md_ctx != NULL )
+			EVP_MD_CTX_free(md_ctx);
 		throw _T("HostVerifyKey hash Error");
+	}
 	EVP_MD_CTX_free(md_ctx);
 
-	if ( !m_HostKey.Verify(sign, hash, hashlen) )
+	if ( !m_HostKey.Verify(sign, hash, hashlen, m_VProp[PROP_HOST_KEY_ALGS]) )
 		return TRUE;
 
 	if ( m_SessHash.GetSize() == 0 )
@@ -4283,8 +4286,10 @@ int Cssh::HostVerifyKey(CBuffer *sign, CBuffer *addb, CBuffer *skey, const EVP_M
 		if ( m_VKey[n] != NULL )
 			free(m_VKey[n]);
 
-		if ( (m_VKey[n] = (u_char *)malloc(m_NeedKeyLen + (mdsz - (m_NeedKeyLen % mdsz)))) == NULL )
+		if ( (m_VKey[n] = (u_char *)malloc(m_NeedKeyLen + (mdsz - (m_NeedKeyLen % mdsz)))) == NULL ) {
+			EVP_MD_CTX_free(md_ctx);
 			throw _T("HostVerifyKey VKey malloc error");
+		}
 		c = (char)('A' + n);
 
 		/* K1 = HASH(K || H || "A" || session_id) */
@@ -4293,8 +4298,10 @@ int Cssh::HostVerifyKey(CBuffer *sign, CBuffer *addb, CBuffer *skey, const EVP_M
 			 EVP_DigestUpdate(md_ctx, hash, hashlen) == 0 ||
 			 EVP_DigestUpdate(md_ctx, &c, 1) == 0 ||
 			 EVP_DigestUpdate(md_ctx, m_SessHash.GetPtr(), m_SessHash.GetSize()) == 0 ||
-			 EVP_DigestFinal(md_ctx, m_VKey[n], NULL) == 0 )
+			 EVP_DigestFinal(md_ctx, m_VKey[n], NULL) == 0 ) {
+			EVP_MD_CTX_free(md_ctx);
 			throw _T("HostVerifyKey kdf error");
+		}
 
 		/*
 		 * expand key:
@@ -4306,8 +4313,10 @@ int Cssh::HostVerifyKey(CBuffer *sign, CBuffer *addb, CBuffer *skey, const EVP_M
 				 EVP_DigestUpdate(md_ctx, skey->GetPtr(), skey->GetSize()) == 0 ||
 				 EVP_DigestUpdate(md_ctx, hash, hashlen) == 0 ||
 				 EVP_DigestUpdate(md_ctx, m_VKey[n], have) == 0 ||
-				 EVP_DigestFinal(md_ctx, m_VKey[n] + have, NULL) == 0 )
+				 EVP_DigestFinal(md_ctx, m_VKey[n] + have, NULL) == 0 ) {
+				EVP_MD_CTX_free(md_ctx);
 				throw _T("HostVerifyKey kdf expand error");
+			}
 		}
 	}
 

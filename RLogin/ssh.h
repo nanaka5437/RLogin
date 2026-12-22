@@ -384,7 +384,7 @@ public:
 	int Sign(CBuffer *bp, LPBYTE buf, int len);
 
 	int CompositeVerify(CBuffer *sig, LPBYTE data, int datalen);
-	int Verify(CBuffer *bp, LPBYTE data, int datalen);
+	int Verify(CBuffer *bp, LPBYTE data, int datalen, LPCTSTR expectedAlg = NULL);
 
 #ifdef	USE_X509
 	int GetBlob_x509(CBuffer *bp, LPCSTR name);

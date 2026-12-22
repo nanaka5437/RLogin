@@ -3044,7 +3044,7 @@ int CIdKey::CompositeVerify(CBuffer *sig, LPBYTE data, int datalen)
 	return TRUE;
 
 }
-int CIdKey::Verify(CBuffer *bp, LPBYTE data, int datalen)
+int CIdKey::Verify(CBuffer *bp, LPBYTE data, int datalen, LPCTSTR expectedAlg)
 {
 	int n;
 	int type, nid;
@@ -3070,6 +3070,12 @@ int CIdKey::Verify(CBuffer *bp, LPBYTE data, int datalen)
 	if ( !GetTypeFromName(MbsToTstr(keytype), type, nid) || (type & IDKEY_TYPE_MASK) != (m_Type & IDKEY_TYPE_MASK) )
 		goto ERRENDOF;
 
+	if ( expectedAlg != NULL && *expectedAlg != _T('\0') ) {
+		int expType = 0, expNid = 0;
+		if ( !GetTypeFromName(expectedAlg, expType, expNid) || (type & IDKEY_TYPE_MASK) != (expType & IDKEY_TYPE_MASK) || nid != expNid )
+			goto ERRENDOF;
+	}
+
 	bp->GetBuf(&sig);
 
 	switch(m_Type & IDKEY_TYPE_MASK) {
@@ -3084,6 +3090,8 @@ int CIdKey::Verify(CBuffer *bp, LPBYTE data, int datalen)
 		case NID_sha512:
 			evp_md = EVP_sha512();
 			break;
+		default:
+			goto ERRENDOF;
 		}
 		break;
 
@@ -3105,6 +3113,8 @@ int CIdKey::Verify(CBuffer *bp, LPBYTE data, int datalen)
 
 		if ( DSA_SIG_set0(dsig, r, s) == 0 )
 			goto ERRENDOF;
+		r = NULL;
+		s = NULL;
 
 		n = i2d_DSA_SIG(dsig, &sigbuf);
 
@@ -3130,6 +3140,8 @@ int CIdKey::Verify(CBuffer *bp, LPBYTE data, int datalen)
 
 		if ( ECDSA_SIG_set0(ecsig, r, s) == 0 )
 			goto ERRENDOF;
+		r = NULL;
+		s = NULL;
 
 		n = i2d_ECDSA_SIG(ecsig, &sigbuf);
 
@@ -3179,6 +3191,12 @@ ERRENDOF:
 
 	if ( ecsig != NULL )
 		ECDSA_SIG_free(ecsig);	// include BN_free(s/r)
+
+	if ( r != NULL )
+		BN_free(r);
+
+	if ( s != NULL )
+		BN_free(s);
 
 	if ( sigbuf != NULL )
 		OPENSSL_free(sigbuf);
@@ -5139,16 +5157,21 @@ int CIdKey::LoadPuttyKey(FILE *fp, LPCTSTR pass)
 			switch(version) {
 			case 1: case 2:
 				for ( i = 0 ; i < 7 && (i * 20) < keylen ; i++ ) {
-					if ( (md_ctx = EVP_MD_CTX_new()) == NULL || EVP_DigestInit(md_ctx, EVP_sha1()) == 0 )
+					if ( (md_ctx = EVP_MD_CTX_new()) == NULL || EVP_DigestInit(md_ctx, EVP_sha1()) == 0 ) {
+						if ( md_ctx != NULL )
+							EVP_MD_CTX_free(md_ctx);
 						throw _T("sha1 init error");
+					}
 					ctr[0] = (u_char)(i >> 24);
 					ctr[1] = (u_char)(i >> 16);
 					ctr[2] = (u_char)(i >> 8);
 					ctr[3] = (u_char)(i);
 					if ( EVP_DigestUpdate(md_ctx, ctr, 4) == 0 ||
 						 EVP_DigestUpdate(md_ctx, mbs, mbs.GetLength()) == 0 ||
-						 EVP_DigestFinal(md_ctx, key + i * 20, &len) == 0 )
+						 EVP_DigestFinal(md_ctx, key + i * 20, &len) == 0 ) {
+						EVP_MD_CTX_free(md_ctx);
 						throw _T("sha1 digest error");
+					}
 					EVP_MD_CTX_free(md_ctx);
 				}
 				memset(key + keylen, 0, ivlen);
@@ -5369,16 +5392,21 @@ int CIdKey::SavePuttyKey(FILE *fp, LPCTSTR pass, int ver)
 		CStringA mbs = TstrToMbs(pass);
 
 		for ( i = 0 ; i < 7 && (i * 20) < keylen ; i++ ) {
-			if ( (md_ctx = EVP_MD_CTX_new()) == NULL || EVP_DigestInit(md_ctx, EVP_sha1()) == 0 )
+			if ( (md_ctx = EVP_MD_CTX_new()) == NULL || EVP_DigestInit(md_ctx, EVP_sha1()) == 0 ) {
+				if ( md_ctx != NULL )
+					EVP_MD_CTX_free(md_ctx);
 				throw _T("sha1 init error");
+			}
 			ctr[0] = (u_char)(i >> 24);
 			ctr[1] = (u_char)(i >> 16);
 			ctr[2] = (u_char)(i >> 8);
 			ctr[3] = (u_char)(i);
 			if ( EVP_DigestUpdate(md_ctx, ctr, 4) == 0 ||
 					EVP_DigestUpdate(md_ctx, mbs, mbs.GetLength()) == 0 ||
-					EVP_DigestFinal(md_ctx, key + i * 20, &len) == 0 )
+					EVP_DigestFinal(md_ctx, key + i * 20, &len) == 0 ) {
+				EVP_MD_CTX_free(md_ctx);
 				throw _T("sha1 digest error");
+			}
 			EVP_MD_CTX_free(md_ctx);
 		}
 
