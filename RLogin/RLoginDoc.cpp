@@ -1654,8 +1654,11 @@ BOOL CRLoginDoc::LogOpen(LPCTSTR filename)
 	if ( m_pLogFile == NULL && (m_pLogFile = new CFileExt) == NULL )
 		return FALSE;
 
-	if ( !m_pLogFile->Open(filename, CFile::modeCreate | CFile::modeNoTruncate | CFile::modeWrite | CFile::shareDenyWrite) )
+	if ( !m_pLogFile->Open(filename, CFile::modeCreate | CFile::modeNoTruncate | CFile::modeWrite | CFile::shareDenyWrite) ) {
+		delete m_pLogFile;
+		m_pLogFile = NULL;
 		return FALSE;
+	}
 
 	if ( m_TextRam.IsOptEnable(TO_RLLOGFLUSH) )
 		m_pLogFile->m_bWriteFlush = TRUE;
