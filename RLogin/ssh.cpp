@@ -630,6 +630,8 @@ void Cssh::OnRecvSocket(void* lpBuf, int nBufLen, int nFlags)
 							m_InPackStat = 3;
 							m_SSHVer = 2;
 						} else if ( strncmp(m_ServerPrompt, "SSH-1", 5) == 0 ) {
+							if ( !m_pDocument->m_TextRam.IsOptEnable(TO_SSH1MODE) )
+								throw _T("server supports only SSH version 1, which is disabled");
 							m_ClientVerStr.Format(_T("SSH-1.5-%s-%s"), (LPCTSTR)product, (LPCTSTR)version);
 							m_InPackStat = 1;
 							m_SSHVer = 1;
