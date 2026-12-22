@@ -13563,17 +13563,23 @@ WstrToMbs::WstrToMbs(LPCWSTR wstr)
 WstrToMbs::~WstrToMbs()
 {
 	if ( m_pStr != NULL )
-		delete m_pStr;
+		delete [] m_pStr;
 }
 const WstrToMbs & WstrToMbs:: operator = (WstrToMbs &data)
 {
-	int len = (int)strlen(data.m_pStr);
+	if ( this == &data )
+		return *this;
+
+	int len = (data.m_pStr != NULL ? (int)strlen(data.m_pStr) : 0);
 
 	if ( m_pStr != NULL )
-		delete m_pStr;
+		delete [] m_pStr;
 	m_pStr = new CHAR[len + 1];
 
-	strcpy((LPSTR)m_pStr, data.m_pStr);
+	if ( data.m_pStr != NULL )
+		strcpy((LPSTR)m_pStr, data.m_pStr);
+	else
+		((LPSTR)m_pStr)[0] = '\0';
 
 	return *this;
 }
@@ -13585,10 +13591,14 @@ const WstrToMbs & WstrToMbs:: operator = (LPCWSTR wstr)
 	SetLastError(err);
 
 	if ( m_pStr != NULL )
-		delete m_pStr;
-	m_pStr = new CHAR[len];
-
-	::WideCharToMultiByte(cp, 0, wstr, -1, (LPSTR)m_pStr, len, NULL, NULL );
+		delete [] m_pStr;
+	if ( len > 0 ) {
+		m_pStr = new CHAR[len];
+		::WideCharToMultiByte(cp, 0, wstr, -1, (LPSTR)m_pStr, len, NULL, NULL );
+	} else {
+		m_pStr = new CHAR[1];
+		((LPSTR)m_pStr)[0] = '\0';
+	}
 
 	return *this;
 }
@@ -13601,17 +13611,23 @@ MbsToWstr::MbsToWstr(LPCSTR str)
 MbsToWstr::~MbsToWstr()
 {
 	if ( m_pStr != NULL )
-		delete m_pStr;
+		delete [] m_pStr;
 }
 const MbsToWstr & MbsToWstr:: operator = (MbsToWstr &data)
 {
-	int len = (int)wcslen(data.m_pStr);
+	if ( this == &data )
+		return *this;
+
+	int len = (data.m_pStr != NULL ? (int)wcslen(data.m_pStr) : 0);
 
 	if ( m_pStr != NULL )
-		delete m_pStr;
+		delete [] m_pStr;
 	m_pStr = new WCHAR[len + 1];
 
-	wcscpy((LPWSTR)m_pStr, data.m_pStr);
+	if ( data.m_pStr != NULL )
+		wcscpy((LPWSTR)m_pStr, data.m_pStr);
+	else
+		((LPWSTR)m_pStr)[0] = L'\0';
 
 	return *this;
 }
@@ -13623,10 +13639,14 @@ const MbsToWstr & MbsToWstr:: operator = (LPCSTR str)
 	SetLastError(err);
 
 	if ( m_pStr != NULL )
-		delete m_pStr;
-	m_pStr = new WCHAR[len];
-
-	::MultiByteToWideChar(cp, 0, str, -1, (LPWSTR)m_pStr, len);
+		delete [] m_pStr;
+	if ( len > 0 ) {
+		m_pStr = new WCHAR[len];
+		::MultiByteToWideChar(cp, 0, str, -1, (LPWSTR)m_pStr, len);
+	} else {
+		m_pStr = new WCHAR[1];
+		((LPWSTR)m_pStr)[0] = L'\0';
+	}
 
 	return *this;
 }
@@ -13642,17 +13662,23 @@ WstrToUtf8::WstrToUtf8(LPCWSTR wstr)
 WstrToUtf8::~WstrToUtf8()
 {
 	if ( m_pStr != NULL )
-		delete m_pStr;
+		delete [] m_pStr;
 }
 const WstrToUtf8 & WstrToUtf8:: operator = (WstrToUtf8 &data)
 {
-	int len = (int)strlen(data.m_pStr);
+	if ( this == &data )
+		return *this;
+
+	int len = (data.m_pStr != NULL ? (int)strlen(data.m_pStr) : 0);
 
 	if ( m_pStr != NULL )
-		delete m_pStr;
+		delete [] m_pStr;
 	m_pStr = new CHAR[len + 1];
 
-	strcpy((LPSTR)m_pStr, data.m_pStr);
+	if ( data.m_pStr != NULL )
+		strcpy((LPSTR)m_pStr, data.m_pStr);
+	else
+		((LPSTR)m_pStr)[0] = '\0';
 
 	return *this;
 }
@@ -13663,10 +13689,14 @@ const WstrToUtf8 & WstrToUtf8:: operator = (LPCWSTR wstr)
 	SetLastError(err);
 
 	if ( m_pStr != NULL )
-		delete m_pStr;
-	m_pStr = new CHAR[len];
-
-	::WideCharToMultiByte(CP_UTF8, 0, wstr, -1, (LPSTR)m_pStr, len, NULL, NULL );
+		delete [] m_pStr;
+	if ( len > 0 ) {
+		m_pStr = new CHAR[len];
+		::WideCharToMultiByte(CP_UTF8, 0, wstr, -1, (LPSTR)m_pStr, len, NULL, NULL );
+	} else {
+		m_pStr = new CHAR[1];
+		((LPSTR)m_pStr)[0] = '\0';
+	}
 
 	return *this;
 }
@@ -13679,17 +13709,23 @@ Utf8ToWstr::Utf8ToWstr(LPCSTR str)
 Utf8ToWstr::~Utf8ToWstr()
 {
 	if ( m_pStr != NULL )
-		delete m_pStr;
+		delete [] m_pStr;
 }
 const Utf8ToWstr & Utf8ToWstr:: operator = (Utf8ToWstr &data)
 {
-	int len = (int)wcslen(data.m_pStr);
+	if ( this == &data )
+		return *this;
+
+	int len = (data.m_pStr != NULL ? (int)wcslen(data.m_pStr) : 0);
 
 	if ( m_pStr != NULL )
-		delete m_pStr;
+		delete [] m_pStr;
 	m_pStr = new WCHAR[len + 1];
 
-	wcscpy((LPWSTR)m_pStr, data.m_pStr);
+	if ( data.m_pStr != NULL )
+		wcscpy((LPWSTR)m_pStr, data.m_pStr);
+	else
+		((LPWSTR)m_pStr)[0] = L'\0';
 
 	return *this;
 }
@@ -13700,10 +13736,14 @@ const Utf8ToWstr & Utf8ToWstr:: operator = (LPCSTR str)
 	SetLastError(err);
 
 	if ( m_pStr != NULL )
-		delete m_pStr;
-	m_pStr = new WCHAR[len];
-
-	::MultiByteToWideChar(CP_UTF8, 0, str, -1, (LPWSTR)m_pStr, len);
+		delete [] m_pStr;
+	if ( len > 0 ) {
+		m_pStr = new WCHAR[len];
+		::MultiByteToWideChar(CP_UTF8, 0, str, -1, (LPWSTR)m_pStr, len);
+	} else {
+		m_pStr = new WCHAR[1];
+		((LPWSTR)m_pStr)[0] = L'\0';
+	}
 
 	return *this;
 }
