@@ -23,6 +23,7 @@ public:
 	CEdit m_Status;
 	CStatic m_Title;
 	CProgressCtrl m_TimeProg;
+	class CRLoginDoc *m_pDoc;
 
 public:
 	void SetStaus(LPCTSTR str);

@@ -1953,6 +1953,8 @@ void CRLoginDoc::OnReceiveChar(DWORD ch, int pos)
 
 	while ( m_pStrScript != NULL && (str = m_pStrScript->ExecChar(ch)) != NULL ) {
 		SendScript(str, m_pStrScript->m_Res.m_Str);
+		if ( m_pStrScript == NULL )		// stopped while asking for input
+			break;
 		if ( m_pStrScript->m_Exec == NULL ) {
 			m_pStrScript->ExecStop();
 			m_pStrScript = NULL;
@@ -2043,6 +2045,7 @@ void CRLoginDoc::OnSocketConnect()
 	if ( m_pScript != NULL )
 		m_pScript->OnConnect();
 
+	m_ServerEntry.m_ChatScript.m_StatDlg.m_pDoc = this;
 	m_ServerEntry.m_ChatScript.ExecInit();
 	if ( m_ServerEntry.m_ChatScript.Status() != SCPSTAT_NON ) {
 		m_pStrScript = &(m_ServerEntry.m_ChatScript);
