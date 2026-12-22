@@ -250,6 +250,9 @@ void CNodeList::FreeNode(CNode *pNode)
 
 CNode *CNodeList::Link(CNode *pNode)
 {
+	if ( (int)pNode->m_Pos < 0 )		// before the start
+		pNode->m_Pos = 0;
+
 	if ( m_nTrack <= pNode->m_Track )
 		m_nTrack = pNode->m_Track + 1;
 
@@ -305,6 +308,11 @@ void CNodeList::Unlink(CNode *pNode)
 	}
 }
 
+static BYTE MidiValue(int value)
+{
+	return (BYTE)(value < 0 ? 0 : (value > 127 ? 127 : value));
+}
+
 CNode *CNodeList::AddNode(DWORD pos, int track, int cmd, int note, int vol)
 {
 	CNode *pNode = NewNode();
@@ -313,8 +321,8 @@ CNode *CNodeList::AddNode(DWORD pos, int track, int cmd, int note, int vol)
 	pNode->m_Track   = track;
 	pNode->m_Cmd     = cmd;
 	pNode->m_Pam.m_Byte[0]  = (BYTE)cmd;
-	pNode->m_Pam.m_Byte[1]  = (BYTE)note;
-	pNode->m_Pam.m_Byte[2]  = (BYTE)vol;
+	pNode->m_Pam.m_Byte[1]  = MidiValue(note);
+	pNode->m_Pam.m_Byte[2]  = MidiValue(vol);
 	pNode->m_Pam.m_Byte[3]  = 0;
 
 	return Link(pNode);
@@ -1272,13 +1280,13 @@ int CMidiData::ParseNote(int ch)
 			if ( ch == ',' ) {
 				ch = ParseParam(ParseChar());
 				if ( m_mmlParam.GetSize() > 0 && m_mmlParam[0] != MML_NOVALUE )
-					pData->m_Gate = m_mmlParam[0];
+					pData->m_Gate = (short)m_mmlParam[0];
 				if ( m_mmlParam.GetSize() > 1 && m_mmlParam[1] != MML_NOVALUE )
-					pData->m_Velo = m_mmlParam[1];
+					pData->m_Velo = (short)m_mmlParam[1];
 				if ( m_mmlParam.GetSize() > 2 && m_mmlParam[2] != MML_NOVALUE )
-					pData->m_Time = m_mmlParam[2];
+					pData->m_Time = (short)m_mmlParam[2];
 				if ( m_mmlParam.GetSize() > 3 && m_mmlParam[3] != MML_NOVALUE )
-					pData->m_Octa = m_mmlParam[3];
+					pData->m_Octa = (short)m_mmlParam[3];
 			}
 
 			if ( (pData->m_Note = pData->m_Note + (pData->m_Octa + nOct) * 12 + pData->m_Keys) < 0 )
@@ -1310,13 +1318,13 @@ int CMidiData::ParseNote(int ch)
 				if ( ch  == ',' ) {
 					ch = ParseParam(ParseChar());
 					if ( m_mmlParam.GetSize() > 0 && m_mmlParam[0] != MML_NOVALUE )
-						pData->m_Gate = m_mmlParam[0];
+						pData->m_Gate = (short)m_mmlParam[0];
 					if ( m_mmlParam.GetSize() > 1 && m_mmlParam[1] != MML_NOVALUE )
-						pData->m_Velo = m_mmlParam[1];
+						pData->m_Velo = (short)m_mmlParam[1];
 					if ( m_mmlParam.GetSize() > 2 && m_mmlParam[2] != MML_NOVALUE )
-						pData->m_Time = m_mmlParam[2];
+						pData->m_Time = (short)m_mmlParam[2];
 					if ( m_mmlParam.GetSize() > 3 && m_mmlParam[3] != MML_NOVALUE )
-						pData->m_Octa = m_mmlParam[3];
+						pData->m_Octa = (short)m_mmlParam[3];
 				}
 			}
 
@@ -1344,13 +1352,13 @@ int CMidiData::ParseNote(int ch)
 				if ( ch  == ',' ) {
 					ch = ParseParam(ParseChar());
 					if ( m_mmlParam.GetSize() > 0 && m_mmlParam[0] != MML_NOVALUE )
-						pData->m_Gate = m_mmlParam[0];
+						pData->m_Gate = (short)m_mmlParam[0];
 					if ( m_mmlParam.GetSize() > 1 && m_mmlParam[1] != MML_NOVALUE )
-						pData->m_Velo = m_mmlParam[1];
+						pData->m_Velo = (short)m_mmlParam[1];
 					if ( m_mmlParam.GetSize() > 2 && m_mmlParam[2] != MML_NOVALUE )
-						pData->m_Time = m_mmlParam[2];
+						pData->m_Time = (short)m_mmlParam[2];
 					if ( m_mmlParam.GetSize() > 3 && m_mmlParam[3] != MML_NOVALUE )
-						pData->m_Octa = m_mmlParam[3];
+						pData->m_Octa = (short)m_mmlParam[3];
 				}
 			}
 
@@ -1430,7 +1438,7 @@ int CMidiData::ParseNote(int ch)
 					pData = new CMMLData(m_mmlData);
 					pData->m_Cmd = 0xB0;
 					pData->m_Note = 100;
-					pData->m_Velo = m_mmlParam[1];
+					pData->m_Velo = (short)m_mmlParam[1];
 					pData->m_Step = 0;
 					m_mmlData.Add(pData);
 				}
@@ -1828,7 +1836,7 @@ int CMidiData::ParseNote(int ch)
 						pData->m_pData[4 + n] = (BYTE)m_mmlParam[n];
 					sum += pData->m_pData[4 + n];
 				}
-				pData->m_pData[4 + len] = (BYTE)(128 - (sum % 128));
+				pData->m_pData[4 + len] = (BYTE)((128 - (sum % 128)) % 128);
 				pData->m_pData[4 + len + 1] = '\xF7';
 				pData->m_Cmd = 0xF0;
 				pData->m_Note = 4 + len + 2;
@@ -1844,6 +1852,7 @@ int CMidiData::ParseNote(int ch)
 					pData->m_pData = new BYTE[m_mmlParam.GetSize() - 1];
 					for ( int n = 1 ; n < m_mmlParam.GetSize() ; n++ )
 						pData->m_pData[n - 1] = (m_mmlParam[n] != MML_NOVALUE ? (m_mmlParam[n] & 0x7F) : 0);
+					pData->m_pData[m_mmlParam.GetSize() - 2] = 0xF7;
 					pData->m_Cmd = 0xF0;
 					pData->m_Note = (int)m_mmlParam.GetSize() - 1;
 					pData->m_Step = 0;
