@@ -6936,9 +6936,11 @@ void CKeyNode::SetMaps(LPCTSTR str)
 			case L'0': case L'1': case L'2': case L'3':
 			case L'4': case L'5': case L'6': case L'7':
 				for ( c = n = 0 ; n < 3 &&
-					*p >= L'0' && *p <= L'7' ; )
+					*p >= L'0' && *p <= L'7' ; n++ )
 					c = c * 8 + (*(p++) - L'0');
 				m_Maps.PutWord(c);
+				break;
+			case L'\0':
 				break;
 			default:
 				m_Maps.PutWord(*(p++));
