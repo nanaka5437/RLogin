@@ -4140,14 +4140,24 @@ BOOL CRLoginApp::SaveRegistryKey(HKEY hKey, CFile *file, LPCTSTR base)
 		if ( RegQueryValueEx(hKey, name, NULL, &type, pData, &size) != ERROR_SUCCESS )
 			continue;
 
-		if ( _tcslen(name) > 0 )
-			key.Format(L"\"%s\"", name);
-		else
+		if ( _tcslen(name) > 0 ) {
+			RegistryEscapeStr(name, (int)_tcslen(name), out);
+			key.Format(L"\"%s\"", TstrToUni(out));
+		} else
 			key = L"@";
 
-		switch(type) {
+		// a string with control characters can only be written as hex(1)
+		BOOL bHex = FALSE;
+		if ( type == REG_SZ ) {
+			for ( len = 0 ; len < (size / sizeof(TCHAR)) && ((LPCTSTR)pData)[len] != _T('\0') ; len++ ) {
+				if ( ((LPCTSTR)pData)[len] < _T(' ') )
+					bHex = TRUE;
+			}
+		}
+
+		switch(bHex ? REG_NONE : type) {
 		case REG_SZ:
-			RegistryEscapeStr((LPCTSTR)pData, size / sizeof(TCHAR), out);
+			RegistryEscapeStr((LPCTSTR)pData, len, out);
 			str.Format(L"%s=\"%s\"\r\n", (LPCWSTR)key, TstrToUni(out));
 			break;
 
