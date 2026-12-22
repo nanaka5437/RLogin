@@ -1219,7 +1219,7 @@ void CCompress::UnCompress(LPBYTE inbuf, int len, CBuffer *out)
 {
 	int status;
 
-	if ( len == 0 )
+	if ( len <= 0 )
 		return;
 
 	if ( (m_Mode & 1) == 0 ) {
