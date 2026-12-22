@@ -470,7 +470,7 @@ void CTekWnd::OnEditCopy()
 	if ( (hData = GlobalAlloc(GMEM_MOVEABLE, (buf.GetSize() + 1))) != NULL ) {
 		if ( (pData = (TCHAR *)GlobalLock(hData)) != NULL ) {
 			strcpy((LPSTR)pData, (LPCSTR)buf);
-			GlobalUnlock(pData);
+			GlobalUnlock(hData);
 		} else {
 			GlobalFree(hData);
 			hData = NULL;

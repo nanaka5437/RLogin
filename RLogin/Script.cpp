@@ -4315,7 +4315,7 @@ int CScript::DataBs(int cmd, CScriptValue &local)
 							if ( (pByte = (LPBYTE)GlobalLock(val.m_pbinary->m_hData)) == NULL )
 								break;
 							bp->Apend(pByte, (int)val.m_pbinary->m_dwDataLength);
-							GlobalUnlock(pByte);
+							GlobalUnlock(val.m_pbinary->m_hData);
 						}
 						break;
 					case DBVT_ASTRING:
