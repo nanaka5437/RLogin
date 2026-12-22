@@ -515,7 +515,7 @@ void CKermit::RecvInit(int type)
 				m_EbitCh = 0;
 			break;
 		case 7:
-			if ( (a = d - '0') < 1 && a > 3 )
+			if ( (a = d - '0') < 1 || a > 3 )
 				a = 1;
 			m_ChkReq = a;
 			break;
