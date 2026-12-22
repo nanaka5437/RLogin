@@ -3949,12 +3949,13 @@ BOOL CGrapWnd::LoadGifAnime(LPBYTE lpBuf, int len)
 
 	if ( pGifHead->GCTF != 0 ) {
 		n = 1 << (pGifHead->SGCT + 1);
+		if ( (pos + (n * 3)) > len )
+			return FALSE;
 		if ( pGifHead->bkindex < n ) {
 			bkidx = pGifHead->bkindex;
 			bkcol = RGB(lpBuf[pos + pGifHead->bkindex * 3], lpBuf[pos + pGifHead->bkindex * 3 + 1], lpBuf[pos + pGifHead->bkindex * 3 + 2]);
 		}
-		if ( (pos += (n * 3)) > len )
-			return FALSE;
+		pos += (n * 3);
 	}
 
 	head   = pos;
@@ -4015,6 +4016,8 @@ BOOL CGrapWnd::LoadGifAnime(LPBYTE lpBuf, int len)
 			work.PutByte(lpBuf[pos++]);		// lzw
 
 			while ( pos < len && (n = lpBuf[pos++]) > 0 ) {
+				if ( n > (len - pos) )
+					return FALSE;
 				work.PutByte(n);				// size
 				work.Apend(lpBuf + pos, n);		// data
 				pos += n;
@@ -4037,8 +4040,14 @@ BOOL CGrapWnd::LoadGifAnime(LPBYTE lpBuf, int len)
 
 			pGifCtrl = (struct _GifCtrl *)(lpBuf + pos);
 
-			if ( pGifCtrl->label == 0xf9 )		// Ctrl Extension
+			if ( (pos + 3 + pGifCtrl->size) > len )
+				return FALSE;
+
+			if ( pGifCtrl->label == 0xf9 ) {	// Ctrl Extension
+				if ( pGifCtrl->size < 4 )
+					return FALSE;
 				pActCtrl = pGifCtrl;
+			}
 
 			// Next Block
 			pos += 3;	// id + label + size
