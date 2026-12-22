@@ -9143,7 +9143,8 @@ void CTextRam::iTerm2Ext(LPCSTR param)
 					} else if ( *p >= _T('0') && *p <= _T('9') ) {
 						// pixel width
 						for ( cx = 0 ; *p >= _T('0') && *p <= _T('9') ; p++ )
-							cx = cx * 10 + (*p - _T('0'));
+							if ( (cx = cx * 10 + (*p - _T('0'))) > 0x7FFF )
+								cx = 0x7FFF;
 
 						if ( *p == _T('%') )
 							cx = CharWidth * m_Cols * cx / 100;
@@ -9166,7 +9167,8 @@ void CTextRam::iTerm2Ext(LPCSTR param)
 					} else if ( *p >= _T('0') && *p <= _T('9') ) {
 						// pixel height
 						for ( cy = 0 ; *p >= _T('0') && *p <= _T('9') ; p++ )
-							cy = cy * 10 + (*p - _T('0'));
+							if ( (cy = cy * 10 + (*p - _T('0'))) > 0x7FFF )
+								cy = 0x7FFF;
 
 						if ( *p == _T('%') )
 							cy = CharHeight * m_Lines * cy / 100;
@@ -9178,6 +9180,11 @@ void CTextRam::iTerm2Ext(LPCSTR param)
 
 				if ( (n = index[i].Find(_T("preserveAspectRatio"))) >= 0 && !index[i][n].m_bString )
 					bAspect = ((int)index[i][n] == 0 ? FALSE : TRUE);
+
+				if ( cx > m_Cols )
+					cx = m_Cols;
+				if ( cy > (m_Lines * 4) )
+					cy = m_Lines * 4;
 
 				SizeGrapWnd(pGrapWnd, cx, cy, bAspect, TRUE);
 

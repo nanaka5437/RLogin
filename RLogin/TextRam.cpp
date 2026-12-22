@@ -11340,6 +11340,12 @@ void CTextRam::COPY(int sp, int sx, int sy, int ex, int ey, int dp, int dx, int 
 	if      ( dp < 0 )   dp = 0;
 	else if ( dp > 100 ) dp = 100;
 
+	// larger than any page, only limits the loops below
+	if ( ex > 0x7FFF ) ex = 0x7FFF;
+	if ( ey > 0x7FFF ) ey = 0x7FFF;
+	if ( dx > 0x7FFF ) dx = 0x7FFF;
+	if ( dy > 0x7FFF ) dy = 0x7FFF;
+
 	if ( sx < 0 )  sx = 0;
 	if ( ex < sx ) return;	// ex = sx;
 	if ( sy < 0 )  sy = 0;
