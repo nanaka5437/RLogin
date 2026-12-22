@@ -3387,6 +3387,15 @@ int CIdKey::GetBlob(CBuffer *bp)
 		work.Clear(); bp->GetBuf(&work);				// string              reserved
 
 		work.Clear(); bp->GetBuf(&work);				// string              signature key
+		{
+			CStringA caName;
+			int caType, caNid;
+			CBuffer caBlob(work.GetPtr(), work.GetSize());
+
+			caBlob.GetStr(caName);
+			if ( !skey.GetTypeFromName(Utf8ToTstr(caName), caType, caNid) || (caType & IDKEY_CERT_MASK) != 0 )
+				return FALSE;
+		}
 		if ( !skey.GetBlob(&work) )
 			return FALSE;
 		m_CertInfo += _T(" CA ");
