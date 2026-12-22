@@ -4786,7 +4786,7 @@ int Cssh::SSH2MsgKexRsaPubkey(CBuffer *bp)
 */
 	int ret = (-1);
 	CBuffer tmp(-1);
-	const EVP_MD *evp_md = EVP_sha256();
+	const EVP_MD *evp_md = (m_DhMode == DHMODE_RSA2048SHA2 ? EVP_sha256() : EVP_sha1());
 	CIdKey TranKey;
 	int bits;
 	BIGNUM *shared_secret = NULL;
@@ -4812,8 +4812,8 @@ int Cssh::SSH2MsgKexRsaPubkey(CBuffer *bp)
 	m_RsaSharedKey.Clear();
 	m_RsaOaepSecret.Clear();
 
-	if ( m_DhMode == DHMODE_RSA2048SHA2 )
-		evp_md = EVP_sha512();
+	if ( TranKey.GetSize() < (m_DhMode == DHMODE_RSA2048SHA2 ? 2048 : 1024) )
+		return (-1);
 
 	bits = TranKey.GetSize() - 2 * EVP_MD_size(evp_md) * 8 - 49;
 
@@ -4891,16 +4891,13 @@ int Cssh::SSH2MsgKexRsaDone(CBuffer *bp)
        mpint     K, the shared secret
 */
 	CBuffer sign(-1), addb(-1);
-	const EVP_MD *evp_md = EVP_sha256();
+	const EVP_MD *evp_md = (m_DhMode == DHMODE_RSA2048SHA2 ? EVP_sha256() : EVP_sha1());
 
 	bp->GetBuf(&sign);
 
 	addb.PutBuf(m_RsaHostBlob.GetPtr(), m_RsaHostBlob.GetSize());
 	addb.PutBuf(m_RsaTranBlob.GetPtr(), m_RsaTranBlob.GetSize());
 	addb.PutBuf(m_RsaOaepSecret.GetPtr(), m_RsaOaepSecret.GetSize());
-
-	if ( m_DhMode == DHMODE_RSA2048SHA2 )
-		evp_md = EVP_sha512();
 
 	if ( HostVerifyKey(&sign, &addb, &m_RsaSharedKey, evp_md) )
 		return (-1);
@@ -5984,6 +5981,9 @@ void Cssh::ReceivePacket2(CBuffer *bp)
 		case DHMODE_MLKEM1024H384:
 			SendMsgKexMlKemInit();
 			break;
+		case DHMODE_RSA1024SHA1:
+		case DHMODE_RSA2048SHA2:
+			break;		// wait SSH2_MSG_KEXRSA_PUBKEY
 		default:
 			GOTODISCONNECT(SSH2_DISCONNECT_KEY_EXCHANGE_FAILED, "KexInit dh mode error");
 		}
@@ -6058,7 +6058,7 @@ void Cssh::ReceivePacket2(CBuffer *bp)
 		SendMsgNewKeys();
 		break;
 	case SSH2_MSG_KEXRSA_PUBKEY:
-		if ( (m_SSH2Status & SSH2_STAT_HAVEPROP) == 0 )
+		if ( (m_SSH2Status & SSH2_STAT_HAVEPROP) == 0 || (m_DhMode != DHMODE_RSA1024SHA1 && m_DhMode != DHMODE_RSA2048SHA2) )
 			GOTODISCONNECT(SSH2_DISCONNECT_HOST_AUTHENTICATION_FAILED, "KexRsaPubkey Not processing KexInit");
 		if ( SSH2MsgKexRsaPubkey(bp) )
 			GOTODISCONNECT(SSH2_DISCONNECT_HOST_AUTHENTICATION_FAILED, "KexRsaPubkey error");
