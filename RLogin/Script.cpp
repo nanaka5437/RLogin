@@ -1281,9 +1281,10 @@ void CScriptValue::Serialize(int mode, CBuffer *bp)
 		bp->Put32Bit((int)m_Array.GetSize());
 
 		for ( n = 0 ; n < m_Array.GetSize() ; n++ ) {
-			if ( m_Array[n] != NULL )
+			if ( m_Array[n] == NULL )
 				bp->Put32Bit(0);
 			else {
+				tmp.Clear();
 				((CScriptValue *)m_Array[n])->Serialize(mode, &tmp);
 				bp->PutBuf(tmp.GetPtr(), tmp.GetSize());
 			}
@@ -1316,13 +1317,8 @@ void CScriptValue::Serialize(int mode, CBuffer *bp)
 			m_Buf.Clear();
 			bp->GetBuf(&m_Buf);
 			break;
-		case VALTYPE_IDENT:
-		case VALTYPE_LPBYTE:
-		case VALTYPE_LPWCHAR:
-		case VALTYPE_LPDCHAR:
-		case VALTYPE_LPDDOUB:
-		case VALTYPE_PTR:
-		case VALTYPE_EMPTY:
+		default:		// a pointer or an unknown type
+			m_Type = VALTYPE_EMPTY;
 			break;
 		}
 
