@@ -6230,10 +6230,16 @@ int CScript::Func05(int cmd, CScriptValue &local)
 	switch(cmd) {
 	case 0:	// cpow(a, b)
 		{
+			// (r * e^is)^(re + i*im) = r^re * e^(-im*s) * e^i(re*s + im*log(r))
 			double r = sqrt(pow(((CComplex &)local[0]).re, 2) + pow(((CComplex &)local[0]).im, 2));
 			double s = atan2(((CComplex &)local[0]).im, ((CComplex &)local[0]).re);
-			a.Com(pow(r, ((CComplex &)local[1]).re) * cos(((CComplex &)local[1]).re * s),
-				  pow(r, ((CComplex &)local[1]).re) * sin(((CComplex &)local[1]).re * s));
+			double m = pow(r, ((CComplex &)local[1]).re);
+			double t = ((CComplex &)local[1]).re * s;
+			if ( ((CComplex &)local[1]).im != 0.0 && r > 0.0 ) {
+				m *= exp(0.0 - ((CComplex &)local[1]).im * s);
+				t += ((CComplex &)local[1]).im * log(r);
+			}
+			a.Com(m * cos(t), m * sin(t));
 			(*acc) = a;
 		}
 		break;
