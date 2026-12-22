@@ -10330,7 +10330,7 @@ LPCTSTR CStringIndex::GetPackStr(LPCTSTR str)
 				SetSize(n + 1);
 				str = m_Array[n].GetPackStr(str);
 
-				while ( *str <= _T(' ') )
+				while ( *str != _T('\0') && *str <= _T(' ') )
 					str++;
 
 				if ( *str == _T(']') ) {
@@ -10379,6 +10379,9 @@ LPCTSTR CStringIndex::GetPackStr(LPCTSTR str)
 					case _T('a'): m_String += _T("\a"); str++; break;
 					case _T('f'): m_String += _T("\f"); str++; break;
 					case _T('r'): m_String += _T("\r"); str++; break;
+
+					case _T('\0'):
+						break;
 
 					default:
 						m_String += *(str++);
@@ -10743,6 +10746,9 @@ TCHAR CStringIndex::SubJsonString(LPCTSTR &str)
 			case _T('f'): m_String += _T("\f"); str++; break;
 			case _T('r'): m_String += _T("\r"); str++; break;
 
+			case _T('\0'):
+				break;
+
 			default:
 				m_String += *(str++);
 				break;
@@ -10782,7 +10788,7 @@ TCHAR CStringIndex::SubJsonNumber(LPCTSTR &str)
 		value = (double)digit;
 
 		while ( *str >= _T('0') && *str <= _T('9') ) {
-			value = value + ((*str - _T('0') * work));
+			value = value + (neg ? -1.0 : 1.0) * (*str - _T('0')) * work;
 			work = work / 10.0;
 			str++;
 		}
