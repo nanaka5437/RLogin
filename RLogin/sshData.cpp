@@ -3374,11 +3374,11 @@ int CIdKey::GetBlob(CBuffer *bp)
 		st = (time_t)bp->Get64Bit();					// uint64              valid_after
 		et = (time_t)bp->Get64Bit();					// uint64              valid before
 
-		if ( st > 0 && et > 0 ) {
+		if ( st > 0 && et > 0 && st <= 32535215999LL && et <= 32535215999LL ) {	// CTime max 3000/12/31
 			CTime tm;
 			tm = st;
 			m_CertInfo += tm.Format(_T(" Valid from %Y/%m/%d"));
-			tm = st;
+			tm = et;
 			m_CertInfo += tm.Format(_T(" to %Y/%m/%d"));
 		}
 
