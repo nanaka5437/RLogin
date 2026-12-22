@@ -160,6 +160,7 @@ void CSerEntPage::DoInit()
 	m_Group       = m_pSheet->m_pEntry->m_Group;
 	m_BeforeEntry = m_pSheet->m_pEntry->m_BeforeEntry;
 	m_IconName    = m_pSheet->m_pEntry->m_IconName;
+	m_ChatScript  = m_pSheet->m_pEntry->m_ChatScript;
 	m_bOptFixed   = m_pSheet->m_pEntry->m_bOptFixed;
 	m_OptFixEntry = m_pSheet->m_pEntry->m_OptFixEntry;
 
@@ -317,6 +318,7 @@ BOOL CSerEntPage::OnApply()
 	m_pSheet->m_pTextRam->SetOption(TO_RLUSEPASS, m_UsePassDlg);
 	m_pSheet->m_pTextRam->SetOption(TO_PROXPASS, m_UseProxyDlg);
 	m_pSheet->m_pEntry->m_IconName  = m_IconName;
+	m_pSheet->m_pEntry->m_ChatScript = m_ChatScript;
 	m_pSheet->m_pEntry->m_bPassOk   = TRUE;
 	m_pSheet->m_pEntry->m_bOptFixed   = m_bOptFixed;
 	m_pSheet->m_pEntry->m_OptFixEntry = m_OptFixEntry;
@@ -423,12 +425,12 @@ void CSerEntPage::OnChatEdit()
 {
 	CChatDlg dlg;
 
-	dlg.m_Script = m_pSheet->m_pEntry->m_ChatScript;
+	dlg.m_Script = m_ChatScript;
 
 	if ( dlg.DoModal() != IDOK )
 		return;
 
-	m_pSheet->m_pEntry->m_ChatScript = dlg.m_Script;
+	m_ChatScript = dlg.m_Script;
 
 	SetModified(TRUE);
 	m_pSheet->m_ModFlag |= UMOD_ENTRY;

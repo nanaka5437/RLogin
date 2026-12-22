@@ -30,6 +30,7 @@ public:
 	CString m_VerIdent;
 	CString m_PluginAuth;
 	int m_StdIoBufSize;
+	CArray<ttymode_node, ttymode_node> m_TtyMode;
 
 	CComboBoxHis m_PluginAuthCombo;
 
