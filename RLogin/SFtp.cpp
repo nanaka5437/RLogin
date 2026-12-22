@@ -561,8 +561,7 @@ CFileOverLap::CFileOverLap()
 	m_pThread = NULL;
 	m_Stat = FOL_INIT;
 	m_LastError = 0;
-
-	m_Stat = FOL_INIT;
+	m_bEndThread = FALSE;
 }
 CFileOverLap::~CFileOverLap()
 {
@@ -581,15 +580,19 @@ CFileOverLap::~CFileOverLap()
 void CFileOverLap::EndOfThread()
 {
 	if ( m_pThread != NULL && m_Stat != FOL_INIT ) {
-		if ( m_Stat == FOL_OVERLAP || m_Stat == FOL_OVERWAIT ) {
-			m_Stat = FOL_INIT;
-			CancelIo(m_Handle);
-		} else
-			m_Stat = FOL_INIT;
+		m_bEndThread = TRUE;
 		m_WaitEvent.SetEvent();
 		WaitForEvent(m_pThread->m_hThread, _T("CFileOverLap"));
 		delete m_pThread;
 		m_pThread = NULL;
+
+		if ( m_Stat == FOL_OVERLAP || m_Stat == FOL_OVERWAIT ) {		// the system still uses m_OverLap and the buffer
+			DWORD dw;
+			CancelIoEx(m_Handle, &m_OverLap);
+			GetOverlappedResult(m_Handle, &m_OverLap, &dw, TRUE);
+		}
+		m_Stat = FOL_INIT;
+		m_bEndThread = FALSE;
 	}
 }
 BOOL CFileOverLap::IsBuzy(CSFtp *pWnd)
@@ -623,7 +626,7 @@ void CFileOverLap::WriteOverLapWork()
 	DWORD dw;
 	LONGLONG offset;
 
-	for ( ; ; ) {
+	while ( !m_bEndThread ) {
 		HandleCount = 0;
 		HandleTab[HandleCount++] = m_WaitEvent;
 
@@ -765,7 +768,7 @@ void CFileOverLap::ReadOverLapWork()
 	CCmdQue *pCmdQue = NULL;
 	HANDLE hFlowEvent = NULL;
 
-	for ( ; ; ) {
+	while ( !m_bEndThread ) {
 		HandleCount = 0;
 		HandleTab[HandleCount++] = m_WaitEvent;
 
@@ -869,6 +872,9 @@ void CFileOverLap::ReadOverLapWork()
 			pCmdQue = NULL;
 		}
 	}
+
+	if ( pCmdQue != NULL )		// ended by EndOfThread
+		m_ReadQue.AddHead(pCmdQue);
 }
 void CFileOverLap::AddReadQue(CCmdQue *pCmdQue)
 {
@@ -955,9 +961,14 @@ CSFtp::CSFtp(CWnd* pParent /*=NULL*/) : CDialogExt(CSFtp::IDD, pParent)
 CSFtp::~CSFtp()
 {
 	CCmdQue *pQue;
+	BOOL bWriting = m_WriteOverLap.IsBuzy(NULL);
 
 	m_WriteOverLap.EndOfThread();
 	m_ReadOverLap.EndOfThread();
+
+	if ( bWriting && m_WriteOverLap.m_LastError == 0 )
+		m_WriteOverLap.m_LastError = ERROR_OPERATION_ABORTED;
+	CloseQueFiles();
 
 	m_RemoteNode.RemoveAll();
 	m_LocalNode.RemoveAll();
@@ -972,8 +983,6 @@ CSFtp::~CSFtp()
 	}
 	while ( !m_EndQue.IsEmpty() ) {
 		pQue = m_EndQue.RemoveHead();
-		if ( pQue->m_hFile != INVALID_HANDLE_VALUE )
-			CloseHandle(pQue->m_hFile);
 		delete pQue;
 	}
 	if ( m_pCacheNode != NULL )
@@ -1084,6 +1093,43 @@ void CSFtp::SetReqError(CCmdQue *pQue, int err)
 		pOwner->m_ReqErrMsg = m_LastErrorMsg;
 	}
 	m_LastErrorMsg.Empty();
+}
+void CSFtp::CloseQueFiles()
+{
+	// Only for the destructor, the threads have ended and no answer is processed any more
+	int n;
+	POSITION pos;
+	CCmdQue *pQue;
+	LARGE_INTEGER size;
+	CList<class CCmdQue *, class CCmdQue *> *pList[] = { &m_CmdQue, &m_WaitQue, &m_EndQue, &m_ReadOverLap.m_ReadQue };
+
+	// The data of an open read request is missing in the file of its owner
+	for ( pos = m_CmdQue.GetHeadPosition() ; pos != NULL ; ) {
+		pQue = m_CmdQue.GetNext(pos);
+		if ( pQue->m_Type == SSH2_FXP_READ )
+			SetReqError(pQue, 0);
+	}
+
+	for ( n = 0 ; n < 4 ; n++ ) {
+		for ( pos = pList[n]->GetHeadPosition() ; pos != NULL ; ) {
+			pQue = pList[n]->GetNext(pos);
+			if ( pQue->m_pOwner != NULL || pQue->m_hFile == INVALID_HANDLE_VALUE )		// a child has a copy of the handle
+				continue;
+
+			if ( pQue->m_hFile == m_WriteOverLap.m_Handle && m_WriteOverLap.m_LastError != 0 && (pQue->m_ErrOfs < 0 || m_WriteOverLap.m_Seek.QuadPart < pQue->m_ErrOfs) )
+				pQue->m_ErrOfs = m_WriteOverLap.m_Seek.QuadPart;
+
+			// An upload has no write access, its file is never cut
+			if ( pQue->m_ErrOfs >= 0 && GetFileSizeEx(pQue->m_hFile, &size) && size.QuadPart > pQue->m_ErrOfs ) {
+				size.QuadPart = pQue->m_ErrOfs;
+				if ( SetFilePointerEx(pQue->m_hFile, size, NULL, FILE_BEGIN) )
+					SetEndOfFile(pQue->m_hFile);
+			}
+
+			CloseHandle(pQue->m_hFile);
+			pQue->m_hFile = INVALID_HANDLE_VALUE;
+		}
+	}
 }
 void CSFtp::EndOwnerQue(CCmdQue *pQue, int req)
 {
