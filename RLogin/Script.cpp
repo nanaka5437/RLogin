@@ -3526,7 +3526,7 @@ int CScript::Exec()
 			if ( sp == NULL )
 				throw _T("Stack AddArray Over");
 			if ( sp->m_Type == VALTYPE_IDENT )
-				*(m_Stack->m_Next) = &((*((CScriptValue *)(*sp)))[(LPCTSTR)NULL]);
+				*(m_Stack->m_Next) = &((sp->GetIndent())[(LPCTSTR)NULL]);
 			else
 				*(m_Stack->m_Next) = (int)0;
 			StackPop();
@@ -3536,7 +3536,7 @@ int CScript::Exec()
 			if ( sp == NULL )
 				throw _T("Stack Array Over");
 			if ( sp->m_Type == VALTYPE_IDENT ) {
-				sp = (CScriptValue *)*sp;
+				sp = &(sp->GetIndent());
 				switch(m_Stack->GetType()) {
 				case VALTYPE_INT:
 				case VALTYPE_INT64:
@@ -3552,7 +3552,7 @@ int CScript::Exec()
 			break;
 		case CM_MENBA:
 			if ( m_Stack->m_Type == VALTYPE_IDENT ) {
-				sp = (CScriptValue *)(*m_Stack);
+				sp = &(m_Stack->GetIndent());
 				n = m_Code[m_CodePos++];
 				*m_Stack = &((*sp)[n]);
 			}
@@ -3834,6 +3834,8 @@ int CScript::Exec()
 			break;
 
 		case CM_RET:
+			if ( m_CodeStack != NULL && m_CodeStack->use == FALSE && m_Stack->m_Type == VALTYPE_IDENT )
+				*m_Stack = m_Stack->GetIndent();	// parameters are deleted by CodeStackPop
 			CodeStackPop();
 			break;
 		case CM_CALL:
@@ -3924,7 +3926,7 @@ int CScript::Exec()
 		case CM_ADDINDEX:
 			if ( sp->m_Type == VALTYPE_IDENT ) {
 				BYTE *p;
-				sp = (CScriptValue *)(*sp);
+				sp = &(sp->GetIndent());
 				if ( sp->m_Type == VALTYPE_DSTRING ) {
 					p = sp->m_Buf.PutSpc(sizeof(DCHAR));
 					p[0] = p[1] = p[2] = p[3] = '\0';
@@ -3948,7 +3950,7 @@ int CScript::Exec()
 				int n, i;
 				BYTE *p;
 				n = (int)*m_Stack;
-				sp = (CScriptValue *)(*(m_Stack->m_Next));
+				sp = &(m_Stack->m_Next->GetIndent());
 				if ( sp->m_Type == VALTYPE_COMPLEX ) {
 					if ( n <= 0 )
 						*(m_Stack->m_Next) = (double *)(&(sp->m_Complex.re));
