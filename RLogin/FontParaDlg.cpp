@@ -121,7 +121,7 @@ int CFontParaDlg::CharSetNo(LPCTSTR name)
 LPCTSTR CFontParaDlg::CharSetName(int code)
 {
 	int n;
-    static TCHAR tmp[8];
+    static TCHAR tmp[16];
 	for ( n = 0 ; CharSetTab[n].name != NULL ; n++ ) {
 		if ( CharSetTab[n].code == code )
 			return CharSetTab[n].name;
