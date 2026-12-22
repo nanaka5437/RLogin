@@ -2242,6 +2242,9 @@ void CMainFrame::AddChild(CWnd *pWnd)
 }
 void CMainFrame::RemoveChild(CWnd *pWnd, BOOL bDelete)
 {
+	if ( m_pLastPaneFoucs == pWnd )
+		m_pLastPaneFoucs = NULL;
+
 	m_wndTabBar.Remove(pWnd);
 	if ( m_wndTabBar.m_TabCtrl.GetItemCount() <= 1 )
 		ShowControlBar(&m_wndTabBar, m_bTabBarShow, TRUE);
@@ -2253,6 +2256,11 @@ void CMainFrame::RemoveChild(CWnd *pWnd, BOOL bDelete)
 
 	if ( pPane == NULL )
 		return;
+
+	if ( m_pTrackPane != NULL ) {	// the dragged pane may be deleted below
+		m_pTrackPane = NULL;
+		ReleaseCapture();
+	}
 
 	if ( bDelete || (pPane->m_pOwn != NULL && pPane->m_pOwn->m_Style == PANEFRAME_MAXIM) ) {
 		m_pTopPane = m_pTopPane->DeletePane(pWnd->m_hWnd);
@@ -2460,6 +2468,9 @@ void CMainFrame::ClientToFrame(LPPOINT lpPoint)
 void CMainFrame::RecalcLayout(BOOL bNotify) 
 {
 	CMDIFrameWnd::RecalcLayout(bNotify);
+
+	if ( IsIconic() )
+		return;
 
 	RepositionBars(0, 0xffff, AFX_IDW_PANE_FIRST, reposQuery, &m_Frame);
 
