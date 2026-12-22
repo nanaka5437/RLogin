@@ -8911,9 +8911,8 @@ void CTextRam::fc_XTMODKEYS(DWORD ch)
 
 	if ( m_AnsiPara.GetSize() > 0 && !m_AnsiPara[0].IsEmpty() ) {
 		int n = m_AnsiPara[0];
-		int f = GetAnsiPara(1, m_DefModKey[n], 0, 5);
-		if ( n < MODKEY_MAX )
-			m_ModKey[n] = f;
+		if ( n >= 0 && n < MODKEY_MAX )
+			m_ModKey[n] = GetAnsiPara(1, m_DefModKey[n], 0, 5);
 	} else {
 		for ( int n = 1 ; n < MODKEY_MAX ; n++ )
 			m_ModKey[n] = m_DefModKey[n];
@@ -8939,7 +8938,7 @@ void CTextRam::fc_XTDISMODKEYS(DWORD ch)
 
 	if ( m_AnsiPara.GetSize() > 0 && !m_AnsiPara[0].IsEmpty() ) {
 		for ( int n = 0 ; n < m_AnsiPara.GetSize() ; n++ ) {
-			if ( !m_AnsiPara[n].IsEmpty() && m_AnsiPara[n] < MODKEY_MAX )
+			if ( !m_AnsiPara[n].IsEmpty() && (int)m_AnsiPara[n] >= 0 && (int)m_AnsiPara[n] < MODKEY_MAX )
 				m_ModKey[m_AnsiPara[n]] = (-1);
 		}
 	} else
