@@ -259,6 +259,9 @@ CGrapWnd::~CGrapWnd()
 
 	if ( m_ColAlpha != NULL && m_ColAlpha != m_pTextRam->m_pSixelAlpha )
 		delete [] m_ColAlpha;
+
+	delete [] m_pAlphaMap;
+	delete [] m_pIndexMap;
 }
 
 BEGIN_MESSAGE_MAP(CGrapWnd, CFrameWndExt)
@@ -3397,6 +3400,7 @@ void CGrapWnd::SixelEndof(BOOL bAlpha, int NoiseFilter)
 			}
 		}
 		delete [] m_pIndexMap;
+		m_pIndexMap = NULL;
 	}
 
 	if ( *m_pAlphaMap == 0xFF && memcmp(m_pAlphaMap, m_pAlphaMap + 1, (size_t)(m_MaxX * m_MaxY - 1)) == 0 ) {
@@ -3520,6 +3524,7 @@ void CGrapWnd::SixelEndof(BOOL bAlpha, int NoiseFilter)
 
 	m_SixelTempDC.DeleteDC();
 	delete [] m_pAlphaMap;
+	m_pAlphaMap = NULL;
 
 	m_pActMap = &(m_Bitmap[m_Maps]);
 
