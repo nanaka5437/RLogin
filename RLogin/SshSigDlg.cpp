@@ -145,7 +145,7 @@ void CSshSigDlg::SaveProfile()
 	pApp->WriteProfileString(_T("SshSigDlg"), _T("NameSpace"), m_NameSpace);
 	pApp->WriteProfileInt(_T("SshSigDlg"), _T("KeyUid"), (int)m_KeyListCombo.GetItemData(m_KeyList));
 	pApp->WriteProfileInt(_T("SshSigDlg"), _T("KeyMode"), m_KeyMode);
-	pApp->GetProfileInt(_T("SshSigDlg"), _T("StrictVerify"), m_StrictVerify);
+	pApp->WriteProfileInt(_T("SshSigDlg"), _T("StrictVerify"), m_StrictVerify);
 
 	m_DataFileCombo.AddHis(m_DataFile);
 	m_KeyFileCombo.AddHis(m_KeyFile);
@@ -724,6 +724,9 @@ void CSshSigDlg::OnKeylistSel()
 	CRLoginApp *pApp = (CRLoginApp *)::AfxGetApp();
 	CMainFrame *pMain = (CMainFrame *)::AfxGetMainWnd();
 
+	if ( ThreadCheck() )
+		return;
+
 	UpdateData(TRUE);
 	uid = (int)m_KeyListCombo.GetItemData(m_KeyList);
 
@@ -766,10 +769,12 @@ void CSshSigDlg::OnSignInport()
 		CStringLoad msg;
 		::FormatErrorMessage(msg, _T("SSH sign file load error\n\n%s"), dlg.GetPathName());
 		MessageBox(msg, NULL, MB_ICONERROR);
+		return;
 	}
 
 	buf.StrConvert(_T("UTF-8"));
 
+	UpdateData(TRUE);
 	m_Sign = (LPCTSTR)buf;
 	UpdateData(FALSE);
 }
@@ -803,6 +808,8 @@ void CSshSigDlg::OnSignCopy()
 }
 void CSshSigDlg::OnSignPast()
 {
+	UpdateData(TRUE);
+
 	if ( !((CMainFrame *)::AfxGetMainWnd())->CopyClipboardData(m_Sign) )
 		return;
 
