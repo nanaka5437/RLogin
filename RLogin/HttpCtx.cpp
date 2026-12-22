@@ -409,7 +409,7 @@ void CHttp2Ctx::SendHPackFrame(int type, int flag, int sid, BYTE *pBuf, int len)
 	else if ( sid == HTTP2_NEW_STREAMID ) {
 		m_ProxyStreamId += 2;
 		m_Http2WindowBytes[HTTP2_STREAM_CLIENT] = HTTP2_DEFAULT_WINDOW_SIZE;
-		m_Http2WindowBytes[HTTP2_STREAM_SERVER] = HTTP2_DEFAULT_WINDOW_SIZE;
+		m_Http2WindowBytes[HTTP2_STREAM_SERVER] = m_Settings[HTTP2_SETTINGS_INITIAL_WINDOW_SIZE];
 		sid = m_ProxyStreamId;
 		m_bEndofStream = FALSE;
 	}
