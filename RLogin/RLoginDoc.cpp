@@ -769,6 +769,10 @@ void CRLoginDoc::DeleteContents()
 	m_ServerEntry.Init();
 	m_TextRam.m_bOpen = FALSE;
 	m_InPane = FALSE;
+
+	if ( m_AfterId != (-1) )
+		((CMainFrame *)::AfxGetMainWnd())->PostMessage(WM_AFTEROPEN, (WPARAM)m_AfterId, (LPARAM)WSAECONNABORTED);
+
 	m_AfterId = (-1);
 	m_bCastLock = FALSE;
 	m_ConnectTime = 0;
