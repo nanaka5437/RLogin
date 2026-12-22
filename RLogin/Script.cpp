@@ -4889,7 +4889,7 @@ int CScript::TekGrp(int cmd, CScriptValue &local)
 	case 8:		// tekpoly(xy, color, style, size, flush)
 		{
 			int sx, sy, ex, ey;
-			CScriptValue *sp = (CScriptValue *)local[0];
+			CScriptValue *sp = &(local[0].GetIndent());
 			st = TekStyle(1, local);
 			if ( sp->GetSize() < 2 )
 				break;
@@ -4914,7 +4914,7 @@ int CScript::TekGrp(int cmd, CScriptValue &local)
 		{
 			CPoint tmp;
 			CArray<CPoint, CPoint &> po, da;
-			CScriptValue *sp = (CScriptValue *)local[0];
+			CScriptValue *sp = &(local[0].GetIndent());
 			st = TekStyle(1, local);
 			if ( sp->GetSize() < 4 )
 				break;
@@ -4946,7 +4946,7 @@ int CScript::TekGrp(int cmd, CScriptValue &local)
 			CPoint tmp;
 			BOOL closed = FALSE;
 			CArray<CPoint, CPoint &> da, po;
-			CScriptValue *sp = (CScriptValue *)local[0];
+			CScriptValue *sp = &(local[0].GetIndent());
 			st = TekStyle(1, local);
 			if ( sp->GetSize() < 2 )
 				break;
@@ -5032,7 +5032,7 @@ int CScript::TekGrp(int cmd, CScriptValue &local)
 			CPoint tmp[4], tp;
 			BOOL closed = FALSE;
 			CArray<CPoint, CPoint &> da, po;
-			CScriptValue *sp = (CScriptValue *)local[0];
+			CScriptValue *sp = &(local[0].GetIndent());
 			st = TekStyle(1, local);
 			if ( sp->GetSize() < 2 )
 				break;
@@ -5116,11 +5116,13 @@ int CScript::TekGrp(int cmd, CScriptValue &local)
 			CArray<double, double> x, y;
 			double xx[GAUSS_MAX];
 			CArray<CPoint, CPoint &> po;
-			CScriptValue *sp = (CScriptValue *)local[0];
+			CScriptValue *sp = &(local[0].GetIndent());
 			int nn = (int)local[1];
 			st = TekStyle(2, local);
 			if ( sp->GetSize() < 2 || nn < 1 || nn > GAUSS_MAX )
 				break;
+			if ( nn > (GAUSS_MAX - 2) )		// nn + 1 values and the right side
+				nn = GAUSS_MAX - 2;
 			for ( n = 0 ; n < sp->GetSize() ; n++ ) {
 				if ( (*sp)[n].GetType() == VALTYPE_COMPLEX ) {
 					x.Add(((CComplex &)((*sp)[n])).re);
@@ -5440,7 +5442,7 @@ int CScript::Func09(int cmd, CScriptValue &local)
 		ResetEvent(SCP_EVENT_SOCK | SCP_EVENT_TIMER);
 		if ( m_SockMode != DATA_BUF_NONE ) {
 			int ms = (int)local[1];
-			int n = (int)local[0];
+			int n = max(0, (int)local[0]);
 			int len = m_SockBuff.GetSize();
 			CBuffer *bp = (*acc).GetBuf();
 			if ( n <= len ) {
@@ -5771,10 +5773,13 @@ int CScript::Func08(int cmd, CScriptValue &local)
 		break;
 	case 14:		// getstr(spos, epos)
 		{
-			int sx = (int)local[0] % m_pDoc->m_TextRam.m_ColsMax;
-			int sy = (int)local[0] / m_pDoc->m_TextRam.m_ColsMax - m_pDoc->m_TextRam.m_HisPos;
-			int ex = (int)local[1] % m_pDoc->m_TextRam.m_ColsMax;
-			int ey = (int)local[1] / m_pDoc->m_TextRam.m_ColsMax - m_pDoc->m_TextRam.m_HisPos;
+			int mx = m_pDoc->m_TextRam.m_ColsMax * m_pDoc->m_TextRam.m_HisMax - 1;
+			int sp = max(0, min(mx, (int)local[0]));
+			int ep = max(0, min(mx, (int)local[1]));
+			int sx = sp % m_pDoc->m_TextRam.m_ColsMax;
+			int sy = sp / m_pDoc->m_TextRam.m_ColsMax - m_pDoc->m_TextRam.m_HisPos;
+			int ex = ep % m_pDoc->m_TextRam.m_ColsMax;
+			int ey = ep / m_pDoc->m_TextRam.m_ColsMax - m_pDoc->m_TextRam.m_HisPos;
 			CBuffer *bp = acc->GetWBuf();
 			m_pDoc->m_TextRam.GetVram(sx, ex, sy, ey, bp);
 		}
@@ -5860,15 +5865,17 @@ int CScript::Func07(int cmd, CScriptValue &local)
 			CBuffer tmp;
 
 			tmp.Apend(bp->GetPtr(), bp->GetSize());
+			memset(key, 0, sizeof(key));
 			dlen = MD_digest(EVP_sha1(), tmp.GetPtr(), tmp.GetSize(), key, EVP_MAX_MD_SIZE);
 			tmp.Apend(key, dlen);
 			dlen += MD_digest(EVP_sha1(), tmp.GetPtr(), tmp.GetSize(), key + dlen, EVP_MAX_MD_SIZE);
 
 			memset(iv, 0, sizeof(iv));
 
-			if ( !cp->Init((LPCTSTR)local[0], (int)local[2], key, (-1), iv) )
+			if ( !cp->Init((LPCTSTR)local[0], (int)local[2], key, (-1), iv) ) {
+				delete cp;
 				(*acc).Empty();
-			else
+			} else
 				(*acc) = (void *)cp;
 		}
 		break;
@@ -7427,7 +7434,7 @@ int CScript::Call(LPCTSTR func, CScriptValue *local)
 		return FALSE;
 
 	CodeStackPush(TRUE, func);
-	m_ExecLocal = local;
+	m_ExecLocal = (local != NULL ? local : new CScriptValue);
 	m_CodePos   = sp->m_FuncPos;
 	m_bAbort    = FALSE;
 
