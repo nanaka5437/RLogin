@@ -2099,7 +2099,7 @@ void CRLoginDoc::OnSocketError(int err)
 		tmp += CStringLoad(IDS_SOCKREOPEN);
 		if ( ::AfxMessageBox(tmp, MB_ICONERROR | MB_YESNO) == IDYES )
 			pWnd->PostMessage(WM_COMMAND, IDM_REOPENSOCK, (LPARAM)0);
-		else if ( m_TextRam.IsOptEnable(TO_RLNOTCLOSE) || ((CMainFrame *)::AfxGetMainWnd())->IsTimerIdleBusy() )
+		else if ( m_TextRam.IsOptEnable(TO_RLNOTCLOSE) || m_bSaveCheck || ((CMainFrame *)::AfxGetMainWnd())->IsTimerIdleBusy() )
 			UpdateAllViews(NULL, UPDATE_DISPMSG, (CObject *)_T("Error"));
 		else
 			pWnd->PostMessage(WM_COMMAND, ID_FILE_CLOSE, (LPARAM)0);
@@ -2140,7 +2140,7 @@ void CRLoginDoc::OnSocketClose()
 
 	if (m_TextRam.IsOptEnable(TO_RLREOPEN) && pWnd != NULL && ::AfxMessageBox(CStringLoad(IDS_SOCKREOPEN), MB_ICONQUESTION | MB_YESNO) == IDYES )
 		pWnd->PostMessage(WM_COMMAND, IDM_REOPENSOCK, (LPARAM)0);
-	else if ( m_TextRam.IsOptEnable(TO_RLNOTCLOSE) || ((CMainFrame *)::AfxGetMainWnd())->IsTimerIdleBusy() )
+	else if ( m_TextRam.IsOptEnable(TO_RLNOTCLOSE) || m_bSaveCheck || ((CMainFrame *)::AfxGetMainWnd())->IsTimerIdleBusy() )
 		UpdateAllViews(NULL, UPDATE_DISPMSG, (CObject *)_T("Closed"));
 	else if ( m_bExitPause ) {
 		m_bExitPause = FALSE;
@@ -2579,7 +2579,13 @@ void CRLoginDoc::OnSetOption()
 	dlg.m_pParamTab = &(m_ParamTab);
 	dlg.m_pDocument = this;
 
-	if ( dlg.DoModal() == IDOK )
+	// the dialog uses this document, so it must not be closed meanwhile
+	BOOL bSave = m_bSaveCheck;
+	m_bSaveCheck = TRUE;
+	INT_PTR rs = dlg.DoModal();
+	m_bSaveCheck = bSave;
+
+	if ( rs == IDOK )
 		UpdateOption(&dlg);
 	else if ( !dlg.m_bApplied )
 		return;
@@ -3032,7 +3038,12 @@ void CRLoginDoc::OnTitleedit()
 	dlg.m_Edit = GetTitle();
 	dlg.m_Title.LoadString(IDS_TITLEDITMSG);
 
-	if ( dlg.DoModal() != IDOK )
+	BOOL bSave = m_bSaveCheck;
+	m_bSaveCheck = TRUE;
+	INT_PTR rs = dlg.DoModal();
+	m_bSaveCheck = bSave;
+
+	if ( rs != IDOK )
 		return;
 
 	m_TitleName = dlg.m_Edit;
