@@ -8557,7 +8557,7 @@ void CTextRam::fc_DECPS(DWORD ch)
 
 	((CMainFrame *)AfxGetMainWnd())->SetMidiEvent(0, msg);
 
-	n = GetAnsiPara(1, 0, 0) * 1000 / 32;	// time
+	n = GetAnsiPara(1, 0, 0, 255) * 1000 / 32;	// time
 	msg &= 0x0000FFFF;	// velocity = 0
 
 	((CMainFrame *)AfxGetMainWnd())->SetMidiEvent(n, msg);
