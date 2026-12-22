@@ -416,8 +416,10 @@ void CTermPage::OnEditDelall()
 
 	dlg.m_Title.LoadString(IDS_INITTERMOPTTITLE);
 
-	if ( dlg.DoModal() != IDOK )
+	if ( dlg.DoModal() != IDOK ) {
+		delete pTextRam;
 		return;
+	}
 
 	switch(dlg.m_InitType) {
 	case 0:		// Init Default Entry
@@ -443,7 +445,7 @@ void CTermPage::OnEditDelall()
 	}
 
 	SetModified(TRUE);
-	m_pSheet->m_ModFlag |= UMOD_TEXTRAM;
+	m_pSheet->m_ModFlag |= (UMOD_TEXTRAM | UMOD_ANSIOPT);
 
 	delete pTextRam;
 }
@@ -514,7 +516,7 @@ void CTermPage::OnEditPaste()
 	}
 
 	SetModified(TRUE);
-	m_pSheet->m_ModFlag |= UMOD_TEXTRAM;
+	m_pSheet->m_ModFlag |= (UMOD_TEXTRAM | UMOD_ANSIOPT);
 }
 
 void CTermPage::OnUpdateEditCopy(CCmdUI *pCmdUI)
