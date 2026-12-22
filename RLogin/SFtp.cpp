@@ -732,8 +732,12 @@ void CFileOverLap::DoneNextQue(CCmdQue *pCmdQue, BOOL bResult)
 	ASSERT(pCmdQue != NULL && pCmdQue->m_pSFtp != NULL);
 
 	if ( bResult ) {
-		pCmdQue->m_pSFtp->SendBuffer(&(pCmdQue->m_Msg));
-		pCmdQue->m_pSFtp->AddCmdQue(pCmdQue);
+		// The window thread can process the answer and delete pCmdQue as soon as the data is sent
+		CSFtp *pSFtp = pCmdQue->m_pSFtp;
+		CBuffer msg;
+		msg.Swap(pCmdQue->m_Msg);
+		pSFtp->AddCmdQue(pCmdQue);
+		pSFtp->SendBuffer(&msg);
 
 	} else {
 		if ( pCmdQue->m_pOwner == NULL ) {
@@ -1225,9 +1229,13 @@ void CSFtp::SendCommand(CCmdQue *pQue, int (CSFtp::*pFunc)(int type, CBuffer *bp
 		mode = SENDCMD_HEAD;
 
 	switch(mode) {
-	case SENDCMD_NOWAIT:
-		SendBuffer(&(pQue->m_Msg));
-		AddCmdQue(pQue);
+	case SENDCMD_NOWAIT:		// also called from the CFileOverLap thread
+		{
+			CBuffer msg;
+			msg.Swap(pQue->m_Msg);
+			AddCmdQue(pQue);
+			SendBuffer(&msg);
+		}
 		break;
 	case SENDCMD_HEAD:
 		m_WaitQue.AddHead(pQue);
