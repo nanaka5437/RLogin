@@ -10,6 +10,9 @@
 
 #define	MML_STEPMAX			384
 #define	MML_NOVALUE			0x7FFF
+#define	MML_VALUEMAX		0x00FFFFFF
+#define	MML_NESTMAX			64
+#define	MML_JOINTMAX		256
 
 class CMemBuffer : public CObject
 {
@@ -112,6 +115,7 @@ public:
 	BOOL m_bTai;
 	int m_AddStep;
 	int m_RandVol;
+	int m_JointLevel;
 
 	CMMLData *Add(CMMLData *pData);
 	const class CMMLData & operator = (class CMMLData &data);
@@ -142,6 +146,7 @@ public:
 
 	int m_mmlValue;
 	LPCSTR m_mmlStr;
+	int m_mmlNest;
 	CWordArray m_mmlParam;
 	int m_mmlPos[16];
 	int m_mmlBase[16];
