@@ -736,7 +736,7 @@ BOOL CMidiData::SetSmfData(BYTE *pData, int len)
 
 		pData += 8;
 		len   -= 8;
-		if ( size > len )
+		if ( size < 0 || size > len )
 			return FALSE;
 
 		SetBuffer(pData, size);
