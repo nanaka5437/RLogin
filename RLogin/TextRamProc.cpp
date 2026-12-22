@@ -5385,7 +5385,7 @@ void CTextRam::fc_OSCEXE(DWORD ch)
 					((CMainFrame *)::AfxGetMainWnd())->AddHistory(pCmdHis);
 
 					if ( m_pCmdHisWnd != NULL && m_pCmdHisWnd->GetSafeHwnd() != NULL )
-						m_pCmdHisWnd->PostMessage(WM_ADDCMDHIS, 0, (LPARAM)pCmdHis);
+						m_pCmdHisWnd->SendMessage(WM_ADDCMDHIS, 0, (LPARAM)pCmdHis);
 
 					while ( m_CommandHistory.GetSize() > CMDHISMAX ) {
 						pCmdHis = m_CommandHistory.RemoveTail();
@@ -5417,7 +5417,7 @@ void CTextRam::fc_OSCEXE(DWORD ch)
 				pCmdHis->habs = m_HisAbs;
 
 				if ( m_pCmdHisWnd != NULL && m_pCmdHisWnd->GetSafeHwnd() != NULL )
-					m_pCmdHisWnd->PostMessage(WM_ADDCMDHIS, 1, (LPARAM)pCmdHis);
+					m_pCmdHisWnd->SendMessage(WM_ADDCMDHIS, 1, (LPARAM)pCmdHis);
 				
 				if ( pCmdHis->emsg ) {
 					pCmdHis->emsg = FALSE;

@@ -2144,7 +2144,7 @@ void CMainFrame::SetIconData(HICON hIcon, LPCTSTR str)
 void CMainFrame::AddHistory(void *pCmdHis)
 {
 	if ( m_pHistoryDlg != NULL && m_pHistoryDlg->GetSafeHwnd() != NULL )
-		m_pHistoryDlg->PostMessage(WM_ADDCMDHIS, (WPARAM)0, (LPARAM)pCmdHis);
+		m_pHistoryDlg->SendMessage(WM_ADDCMDHIS, (WPARAM)0, (LPARAM)pCmdHis);
 }
 
 void CMainFrame::AddTabDlg(CWnd *pWnd, int nImage, CPoint point)
