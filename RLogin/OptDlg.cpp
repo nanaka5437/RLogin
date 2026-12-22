@@ -66,6 +66,7 @@ COptDlg::COptDlg(LPCTSTR pszCaption, CWnd* pParentWnd)
 	if ( pszCaption != NULL )
 		m_Title = pszCaption;
 
+	m_InitType  = 0;
 	m_ModFlag   = 0;
 	m_bModified = FALSE;
 	m_bApplied  = FALSE;
@@ -448,6 +449,8 @@ void COptDlg::OnDoInit()
 
 	if ( dlg.DoModal() != IDOK )
 		return;
+
+	m_InitType = dlg.m_InitType;
 
 	switch(dlg.m_InitType) {
 	case 0:		// Init Default Entry
