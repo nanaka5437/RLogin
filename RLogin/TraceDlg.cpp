@@ -811,7 +811,11 @@ void CCmdHisDlg::OnTekClear()
 {
 	ASSERT(m_pDocument != NULL);
 
-	m_pDocument->m_TextRam.m_CommandHistory.RemoveAll();
+	m_List.DeleteAllItems();
+
+	while ( !m_pDocument->m_TextRam.m_CommandHistory.IsEmpty() )
+		delete m_pDocument->m_TextRam.m_CommandHistory.RemoveHead();
+
 	InitList();
 }
 
