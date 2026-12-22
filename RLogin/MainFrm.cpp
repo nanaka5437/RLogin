@@ -3762,6 +3762,18 @@ void CMainFrame::OnFileAllLast()
 
 BOOL CMainFrame::OnCopyData(CWnd* pWnd, COPYDATASTRUCT* pCopyDataStruct)
 {
+	switch(pCopyDataStruct->dwData) {
+	case 0x524c4f31:
+	case 0x524c4f32:
+	case 0x524c4f38:
+	case 0x524c4f39:
+		// these must be terminated strings
+		if ( pCopyDataStruct->lpData == NULL || pCopyDataStruct->cbData < sizeof(TCHAR) || (pCopyDataStruct->cbData % sizeof(TCHAR)) != 0 ||
+				((LPCTSTR)(pCopyDataStruct->lpData))[pCopyDataStruct->cbData / sizeof(TCHAR) - 1] != _T('\0') )
+			return TRUE;	// continue
+		break;
+	}
+
 	if ( pCopyDataStruct->dwData == 0x524c4f31 ) {
 		return ((CRLoginApp *)::AfxGetApp())->OnInUseCheck(pCopyDataStruct, FALSE);
 
