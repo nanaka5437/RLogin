@@ -621,7 +621,7 @@ int CZModem::YDownLoad()
 	int nk = 0;
 	int st = 0;
 	char *p;
-    char tmp[1024];
+    char tmp[1024 + 2];
     FILE *fp;
     LONGLONG file_size;
     LONGLONG now_pos;
@@ -634,6 +634,7 @@ RELOAD:
 	fp = NULL;
 	file_size = now_pos = 0L;
 	file_time = 0;
+	memset(tmp, 0, sizeof(tmp));
 
 	nk = 0;
 
@@ -993,6 +994,8 @@ int CZModem::ZDownFile()
 		ZSendHexHeader(4, ZSKIP, Txhdr);
 		return FALSE;
 	}
+
+	buf[Rxcount] = buf[Rxcount + 1] = '\0';		// buf[ZBUFSIZE + 4]
 
 	if ( !CheckFileName(CHKFILENAME_SAVE, buf) )
 		goto ERRRET;
