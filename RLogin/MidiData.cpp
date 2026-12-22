@@ -1442,7 +1442,7 @@ int CMidiData::ParseNote(int ch)
 					pData->m_Step = 0;
 					m_mmlData.Add(pData);
 
-					if ( m_mmlParam[0] == 0 && m_mmlParam[1] == 0 )
+					if ( m_mmlParam[0] == 0 && m_mmlParam[1] == 0 && (BYTE)m_mmlParam[2] != 0 )
 						m_mmlPitch[pData->m_Track] = (BYTE)m_mmlParam[2];		// Pitch Bend Sensitivity 
 				}
 				if ( m_mmlParam.GetSize() > 3 && m_mmlParam[3] != MML_NOVALUE ) {
@@ -1560,7 +1560,7 @@ int CMidiData::ParseNote(int ch)
 				step = 6 * ((step + 3) / 6);
 				for ( int n = step ; n >= 0 ; n -= 6 ) {
 					pData = new CMMLData(m_mmlData);
-					double d = (double)n / (double)step;
+					double d = (step > 0 ? (double)n / (double)step : 0.0);
 					int v = (int)((double)w * (d * d));
 					pData->m_Cmd = 0xE0;
 					pData->m_Note = (BYTE)((8192 - v) % 128);
@@ -1670,7 +1670,7 @@ int CMidiData::ParseNote(int ch)
 					pData = new CMMLData(m_mmlData);
 					pData->m_Cmd = 0xB0;
 					pData->m_Note = 11;
-					pData->m_Velo = (vect ? (127 - 127 * n / step) : (127 * n / step));
+					pData->m_Velo = (step <= 0 ? 127 : (vect ? (127 - 127 * n / step) : (127 * n / step)));
 					pData->m_Time = offs + n;
 					pData->m_Step = 0;
 					pData->m_bBase = TRUE;
@@ -2095,8 +2095,10 @@ void CMidiData::UpdateStep(CMMLData *pData)
 
 	case 0x30:	// ƒXƒ‰[
 		total = pData->m_pLink->m_Step + pData->m_pWork->m_Step;
-		pData->m_pLink->m_Step = pData->m_pLink->m_Step * pData->m_Step / total;
-		pData->m_pWork->m_Step = pData->m_pWork->m_Step * pData->m_Step / total;
+		if ( total > 0 ) {
+			pData->m_pLink->m_Step = pData->m_pLink->m_Step * pData->m_Step / total;
+			pData->m_pWork->m_Step = pData->m_pWork->m_Step * pData->m_Step / total;
+		}
 		UpdateStep(pData->m_pLink);
 		UpdateStep(pData->m_pWork);
 		UpdateJoint(pData->m_pLink, pData->m_pWork, pData->m_Note);
