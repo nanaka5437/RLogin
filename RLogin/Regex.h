@@ -296,7 +296,7 @@ public:
 	CRegExNode *CompileExtChar(DCHAR ch, CRegExNode *rp);
 	void CompileReverse(CRegExNode *rp);
 	CRegExNode *CompileRange(CRegExNode *rp);
-	CRegExNode *CompileSub(DCHAR endc);
+	CRegExNode *CompileSub(DCHAR endc, enum RegCmdType CaseType = RGE_NONE);
 	CRegExNode *CompleInline(CRegExNode *rp, LPCTSTR str);
 	BOOL Compile(LPCTSTR str);
 	BOOL IsSimple();

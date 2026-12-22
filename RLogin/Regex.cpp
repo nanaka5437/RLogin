@@ -910,7 +910,7 @@ CRegExNode *CRegEx::CompileRange(CRegExNode *rp)
 
 	return rp;
 }
-CRegExNode *CRegEx::CompileSub(DCHAR endc)
+CRegExNode *CRegEx::CompileSub(DCHAR endc, enum RegCmdType CaseType)
 {
 	int n;
 	int min, max;
@@ -922,6 +922,12 @@ CRegExNode *CRegEx::CompileSub(DCHAR endc)
 	rp = &tmp;
 	lp = NULL;
 	rp->m_Left = NULL;
+
+	// (?i) or (?-i) of an alternative before this one
+	if ( CaseType != RGE_NONE ) {
+		rp->m_Left = AllocNode(CaseType);
+		rp = rp->m_Left;
+	}
 
 	while ( (ch = GetChar()) != EOF && ch != endc ) {
 		switch(ch) {
@@ -1098,6 +1104,7 @@ CRegExNode *CRegEx::CompileSub(DCHAR endc)
 				if ( (ch = GetChar()) == L'i' ) {
 					if ( (ch = GetChar()) == L')' ) {
 						lp = NULL;
+						CaseType = RGE_NOCASE;
 						rp->m_Left = AllocNode(RGE_NOCASE);
 						rp = rp->m_Left;
 						break;
@@ -1108,6 +1115,7 @@ CRegExNode *CRegEx::CompileSub(DCHAR endc)
 						throw _T("RegEx syntax error\n((?-... this suppert character \"i\"");
 					if ( (ch = GetChar()) == L')' ) {
 						lp = NULL;
+						CaseType = RGE_CASE;
 						rp->m_Left = AllocNode(RGE_CASE);
 						rp = rp->m_Left;
 						break;
@@ -1217,7 +1225,7 @@ CRegExNode *CRegEx::CompileSub(DCHAR endc)
 			} else
 				tp->m_Right = np;
 			tmp.m_Left = tp;
-			tp->m_Left = CompileSub(endc);		// the rest, including endc
+			tp->m_Left = CompileSub(endc, CaseType);		// the rest, including endc
 			while ( tp->m_Left != NULL )
 				tp = tp->m_Left;
 			tp->m_Left = np;
