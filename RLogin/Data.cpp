@@ -8631,7 +8631,7 @@ void CKeyMac::GetMenuStr(CString &str)
 	for ( n = 0 ; n < 20 && n < len ; n++, p++ ) {
 		if ( *p == L'\r' )
 			str += UniToTstr(L"\u2193");	// _T("«");
-		else if ( *p == L'\x7F' || *p < L' ' || *p == L'&' || *str == L'\\' )
+		else if ( *p == L'\x7F' || *p < L' ' || *p == L'&' || *p == L'\\' )
 			str += _T('.');
 		else
 			str += (WCHAR)*p;
@@ -8650,7 +8650,7 @@ void CKeyMac::GetStr(CString &str)
 		return;
 
 	for ( n = 0 ; n < m_Len ; n += 2, p++ ) {
-		if ( *p >= L' ' && *p < 0x7F )
+		if ( *p >= L' ' && *p < 0x7F && *p != L'\\' )
 			str += (CHAR)(*p);
 		else {
 			tmp.Format(_T("\\x%04x"), *p);
