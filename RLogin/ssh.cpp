@@ -2710,6 +2710,7 @@ void Cssh::PortForward(BOOL bReset)
 			m_Permit[n].m_rPort = GetPortNum(tmp[1]);
 			m_Permit[n].m_Type  = tmp.GetVal(4);
 			m_Permit[n].m_TimeOut = (tmp.GetSize() > 6 ? tmp.GetVal(6) : 0);
+			buf.Clear();
 			buf.PutStr(RemoteStr(tmp[0]));
 			buf.Put32Bit(GetPortNum(tmp[1]));
 			SendMsgGlobalRequest(n, "tcpip-forward", buf.GetPtr(), buf.GetSize());
