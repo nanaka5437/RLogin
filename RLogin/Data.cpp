@@ -3073,15 +3073,17 @@ modeReadWrite | shareDenyNone		modeRead	modeWrite	modeReadWrite
 	}
 
 	m_Len = m_Ofs = 0;
-	m_Max = (int)FileSize;
+	int size = (int)FileSize;
+
+	m_Max = (size > CBUFINITSIZE ? size : CBUFINITSIZE);
 	m_Data = new BYTE[m_Max];
 
-	if ( file.Read(m_Data, m_Max) != m_Max )
+	if ( (int)file.Read(m_Data, size) != size )
 		return FALSE;
 
 	file.Close();
 
-	m_Len = m_Max;
+	m_Len = size;
 
 	return TRUE;
 }
@@ -12247,6 +12249,8 @@ BOOL CFileExt::Open(LPCTSTR lpszFileName, UINT nOpenFlags, CFileException* pErro
 	m_ReadLen = m_ReadPos = 0;
 	m_TotalWrite = 0;
 	m_bInitBuffer = FALSE;
+	m_FileThread.m_bWriteError = FALSE;
+	m_FileThread.m_ErrorMsg.Empty();
 
 	return CFile::Open(lpszFileName, nOpenFlags, pError);
 }
@@ -12257,6 +12261,8 @@ BOOL CFileExt::Open(LPCTSTR lpszFileName, UINT nOpenFlags, CAtlTransactionManage
 	m_ReadLen = m_ReadPos = 0;
 	m_TotalWrite = 0;
 	m_bInitBuffer = FALSE;
+	m_FileThread.m_bWriteError = FALSE;
+	m_FileThread.m_ErrorMsg.Empty();
 
 	return CFile::Open(lpszFileName, nOpenFlags, pTM, pError);
 }
@@ -12370,6 +12376,14 @@ void CFileExt::Close()
 	if ( m_FileThread.m_bRuning ) {
 		m_FileThread.PostThreadMessage(WM_QUIT, NULL, NULL);
 		m_FileThread.WaitEvent(INFINITE);
+
+		// the thread object is used again, so it does not close the handle itself
+		if ( m_FileThread.m_hThread != NULL ) {
+			WaitForSingleObject(m_FileThread.m_hThread, INFINITE);
+			CloseHandle(m_FileThread.m_hThread);
+			m_FileThread.m_hThread = NULL;
+			m_FileThread.m_nThreadID = 0;
+		}
 	}
 
 	CFile::Close();
