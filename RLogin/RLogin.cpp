@@ -3103,7 +3103,7 @@ BOOL CRLoginApp::GetPrivateProfileBuffer(LPCTSTR lpszSection, LPCTSTR lpszEntry,
 
 	*ppData = (LPBYTE)pData;
 
-	for ( n = 0 ; *p != _T('\0') ; n++ ) {
+	for ( n = 0 ; p[0] != _T('\0') && p[1] != _T('\0') ; n++ ) {
 		c = *(p++) - _T('A');
 		c += ((*(p++) - 'A') << 4);
 		*(s++) = (BYTE)c;
