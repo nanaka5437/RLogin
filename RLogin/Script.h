@@ -165,6 +165,7 @@ public:
 	operator void * ();
 
 	void BufCopy(CScriptValue &data);
+	void CopyValue(CScriptValue &data);
 	int Find(LPCTSTR str);
 	int FindAt(LPCTSTR str, int pos);
 	int Add(CScriptValue &data);

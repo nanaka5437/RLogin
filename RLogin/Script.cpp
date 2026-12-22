@@ -259,6 +259,17 @@ const CScriptValue & CScriptValue::operator = (CScriptValue &data)
 
 	return *this;
 }
+void CScriptValue::CopyValue(CScriptValue &data)
+{
+	// keep the name and the position of this variable
+	CString index = m_Index;
+	int pos = m_ArrayPos;
+
+	*this = data;
+
+	m_Index = index;
+	m_ArrayPos = pos;
+}
 void CScriptValue::operator = (class CScriptLex &lex)
 {
 	switch(lex.m_Type) {
@@ -4005,7 +4016,7 @@ int CScript::Exec()
 
 				n = (int)(*cp);
 				if ( n < ap->GetSize() ) {
-					*vp = (*ap)[n];
+					vp->CopyValue((*ap)[n]);
 					*cp = (int)(n + 1);
 					m_CodePos++;
 				} else {
@@ -4034,7 +4045,7 @@ int CScript::Exec()
 				n = (int)(*cp);
 				if ( n < ap->GetSize() ) {
 					*kp = (*ap)[n].m_Index;
-					*vp = (*ap)[n];
+					vp->CopyValue((*ap)[n]);
 					*cp = (int)(n + 1);
 					m_CodePos++;
 				} else {
