@@ -4944,7 +4944,9 @@ int Cssh::SSH2MsgExtInfo(CBuffer *bp)
 	CString nameT;
 
 	count = bp->Get32Bit();
-	for ( n = 0 ; n < count ; n++ ) {
+	if ( count < 0 )
+		return 0;
+	for ( n = 0 ; n < count && bp->GetSize() >= 8 ; n++ ) {
 		bp->GetStr(name);
 		if ( strcmp(name, "delay-compression") == 0 ) {
 			CBuffer tmp;
