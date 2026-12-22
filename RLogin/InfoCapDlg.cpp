@@ -609,7 +609,7 @@ void CInfoCapDlg::SetNode(CStringIndex &cap, LPCTSTR p)
 		tmp.RemoveAll();
 		tmp.Add(_T(""));
 		while ( *p != _T('\0') && *p != _T(':') ) {
-			if ( p[0] == _T('\\') && _tcschr(_T("\\:#="), p[1]) != NULL ) {
+			if ( p[0] == _T('\\') && p[1] != _T('\0') && _tcschr(_T("\\:#="), p[1]) != NULL ) {
 				tmp[n] += *(p++);
 				tmp[n] += *(p++);
 			} else if ( n == 0 && (*p == _T('#') || *p == _T('=')) ) {
@@ -719,7 +719,7 @@ void CInfoCapDlg::LoadCapFile(LPCTSTR filename)
 			str += p;
 			continue;
 		}
-		if ( *s == '\0' ) {
+		if ( *s == '\0' && !feof(fp) ) {
 			str += p;
 			continue;
 		}
@@ -984,7 +984,7 @@ LPCTSTR CInfoCapDlg::InfoToCap(LPCTSTR p, BOOL *pe)
 					break;
 			}
 			if ( InfoToCapTab[n].info != NULL ) {
-				if ( (InfoToCapTab[n].mode & 004) != 0 ) {
+				if ( (InfoToCapTab[n].mode & 001) != 0 ) {
 					if ( inc == 0 )
 						m_WorkStr += _T("%i");
 					inc++;
@@ -1012,6 +1012,8 @@ LPCTSTR CInfoCapDlg::InfoToCap(LPCTSTR p, BOOL *pe)
 				s++;
 			if ( *s == _T('>') )
 				p = s + 1;
+			else
+				m_WorkStr += *(p++);
 		} else if ( *p == _T(':') ) {
 			m_WorkStr += _T("\\072");
 			p++;
@@ -1044,6 +1046,7 @@ int CInfoCapDlg::GetOneChar(LPCTSTR *pp, BOOL bPar)
 		case _T('t'): n = 0x09; break;
 		case _T('b'): n = 0x08; break;
 		case _T('f'): n = 0x0C; break;
+		case _T('\0'): n = _T('\\'); p--; break;
 		default:  n = p[1]; break;
 		}
 		p += 2;
@@ -1200,7 +1203,8 @@ LPCTSTR CInfoCapDlg::CapToInfo(LPCTSTR p, BOOL *pe)
 				break;
 			default:
 				m_WorkStr += *(p++);
-				m_WorkStr += *(p++);
+				if ( *p != _T('\0') )
+					m_WorkStr += *(p++);
 				break;
 			}
 			if ( i > 10 ) {
