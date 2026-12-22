@@ -3026,6 +3026,9 @@ int CIdKey::CompositeVerify(CBuffer *sig, LPBYTE data, int datalen)
 	if ( !CompositeHash(&hash, data, datalen, NULL, 0) )
 		return FALSE;
 
+	if ( sig->GetSize() <= sigLen )
+		return FALSE;
+
 	tmp.Clear();
 	tmp.PutStr(TstrToMbs(firKey.GetName()));
 	tmp.PutBuf(sig->GetPtr(), sigLen);
