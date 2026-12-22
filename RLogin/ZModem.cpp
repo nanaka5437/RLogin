@@ -1004,6 +1004,11 @@ NEXTFILE:
 			UpDownStat(Rxpos);
 			break;
 
+		case ZCAN:
+			fclose(fp);
+			UpDownClose();
+			return ZCAN;
+
 		case ZCRC:
 			sendStat = 2;
 			break;
@@ -1319,7 +1324,10 @@ int CZModem::ZUpDown(int mode)
 				ZSendHexHeader(4, ZSINIT, Txhdr);
 				ZSendData("\003", 1, ZCRCW);
 				Zctlesc = 0;
-			} else if ( ZUpFile() ) {
+			} else if ( (c = ZUpFile()) == ZCAN ) {
+				Bufferd_Clear();
+				goto ENDRET;
+			} else if ( c ) {
 				goto CANRET;
 			} else {
 				ZSetLongHeader(0);
@@ -1831,9 +1839,10 @@ int CZModem::ZReceiveHeader(char *hdr, int eflag)
 		case CHECK_ZDLE:
 			if ( c == ZPAD || c == (ZPAD | 0200) || c == XON )
 				st = WANT_ZDLE;
-			else if ( c == ZDLE )
+			else if ( c == ZDLE ) {
 				st = WANT_FRAMEID;
-			else {
+				can = 1;
+			} else {
 				if ( eflag > 1 )
 					SendEcho(c);
 				else if ( eflag && ((c &= 0177) & 0140) != 0 )
@@ -1869,10 +1878,13 @@ int CZModem::ZReceiveHeader(char *hdr, int eflag)
 			case ZPAD:
 				st = CHECK_ZDLE;
 				break;
-			case ZDLE:
+			case ZDLE:			// CAN == ZDLE !!
+				if ( ++can >= 4 )
+					return ZCAN;
 				st = WANT_FRAMEID;
 				break;
 			default:
+				can = 0;
 				st = WANT_PAD;
 				break;
 			}
