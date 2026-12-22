@@ -246,6 +246,7 @@ CGrapWnd::CGrapWnd(class CTextRam *pTextRam)
 
 	for ( int n = 0 ; n < 26 ; n++ )
 		m_Macro[n].Empty();
+	m_MacroDepth = m_MacroCount = 0;
 	m_FilFlag = FALSE;
 }
 CGrapWnd::~CGrapWnd()
@@ -1412,9 +1413,17 @@ int CGrapWnd::ParseCmds(LPCSTR &p, int cmd, const CGrapWnd::ReGISPROC *pCmd, con
 				for ( n = 0 ; n < 26 ; n++ )
 					m_Macro[n].Empty();
 			} else if ( ch >= 'A' && ch <= 'Z' ) {
-				LPCSTR s = m_Macro[ch - 'A'];
-				if ( *s != '\0' )
+				CStringA mac((LPCSTR)m_Macro[ch - 'A']);	// may be redefined while running
+				LPCSTR s = mac;
+				if ( m_MacroDepth == 0 )
+					m_MacroCount = 0;
+				if ( m_MacroDepth >= 16 || ++m_MacroCount > 4096 )
+					return (-1);
+				if ( *s != '\0' ) {
+					m_MacroDepth++;
 					ParseCmds(s, cmd, pCmd, cmdTab);
+					m_MacroDepth--;
+				}
 			} else
 				return (-1);
 

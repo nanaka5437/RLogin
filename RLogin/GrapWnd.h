@@ -277,6 +277,8 @@ public:
 	CArray<CPoint, CPoint &> m_ArcPoint;
 
 	CStringA m_Macro[26];
+	int m_MacroDepth;
+	int m_MacroCount;
 	BOOL m_FilFlag;
 
 	void ParseInit(int cmd);
