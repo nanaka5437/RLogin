@@ -486,6 +486,9 @@ void CBuffer::ReAlloc(int len)
 	if ( m_Max == 0 )
 		throw _T("ReAlloc : Read Only");
 
+	if ( len < 0 || (size_t)len > (size_t)(INT_MAX - m_Len) )
+		throw _T("ReAlloc : Size Overflow");
+
 	if ( (len += m_Len) <= m_Max )
 		return;
 	
@@ -496,8 +499,12 @@ void CBuffer::ReAlloc(int len)
 		return;
 	}
 
+	size_t newMax = ((size_t)len * 2 + CBUFNIMALLOC) & ~(size_t)(CBUFNIMALLOC - 1);
+	if ( newMax < (size_t)len || newMax > (size_t)INT_MAX )
+		throw _T("ReAlloc : Size Overflow");
+
 	int oldMax = m_Max;
-	m_Max = (len * 2 + CBUFNIMALLOC) & ~(CBUFNIMALLOC - 1);
+	m_Max = (int)newMax;
 	LPBYTE tmp = new BYTE[m_Max];
 
 	if ( (m_Len -= m_Ofs) > 0 )
@@ -528,7 +535,7 @@ void CBuffer::Insert(LPBYTE buff, int len, int pos)
 			m_Ofs -= len;
 		} else {
 			ReAlloc(len);
-			memmove(m_Data + m_Ofs + len, m_Data + m_Ofs, m_Len);
+			memmove(m_Data + m_Ofs + len, m_Data + m_Ofs, m_Len - m_Ofs);
 			m_Len += len;
 		}
 		memcpy(m_Data + m_Ofs, buff, len);
@@ -917,7 +924,9 @@ int CBuffer::GetStrT(CString &str)
 	if ( len < 0 || len > CBUFGETMAX || (m_Len - m_Ofs) < len )
 		throw _T("CBuffer GetStrT");
 
-	if ( len >=2 && m_Data[m_Ofs] == 0x00 && m_Data[m_Ofs + 1] == 0xFF ) {
+	if ( len >= 2 && m_Data[m_Ofs] == 0x00 && m_Data[m_Ofs + 1] == 0xFF ) {
+		if ( ((len - 2) % (int)sizeof(TCHAR)) != 0 )
+			throw _T("CBuffer GetStrT");
 		memcpy(str.GetBufferSetLength((len - 2) / (int)sizeof(TCHAR)), m_Data + m_Ofs + 2, (size_t)(len - 2));
 
 	} else {
