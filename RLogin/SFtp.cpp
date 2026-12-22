@@ -2421,8 +2421,11 @@ int CSFtp::RemoteOpenWriteRes(int type, CBuffer *bp, class CCmdQue *pQue)
 {
 	LPBYTE buf;
 
-	if ( type != SSH2_FXP_HANDLE )
+	if ( type != SSH2_FXP_HANDLE ) {
+		if ( type == SSH2_FXP_STATUS )
+			StatusErrorCheck(type, bp);
 		return RemoteCloseWriteRes((-3), bp, pQue);
+	}
 	bp->GetBuf(&pQue->m_Handle);
 
 	if ( (pQue->m_hFile = CreateFile(pQue->m_FileNode[0].m_path, GENERIC_READ, 0, NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL | FILE_FLAG_OVERLAPPED, NULL)) == INVALID_HANDLE_VALUE || !m_ReadOverLap.ReadOverLapInit() ) {
