@@ -101,7 +101,7 @@ BOOL CSyncSock::FileDlgProc()
 		p = _T(".");
 
 	CExtFileDialog dlg(((m_Param & CHKFILENAME_OPEN) ? TRUE : FALSE), p + 1, m_PathName,
-		OFN_HIDEREADONLY | OFN_ENABLESIZING | ((m_Param & CHKFILENAME_MULTI) != 0 ? OFN_ALLOWMULTISELECT : 0), 
+		OFN_HIDEREADONLY | OFN_ENABLESIZING | ((m_Param & CHKFILENAME_MULTI) != 0 ? OFN_ALLOWMULTISELECT : 0) | ((m_Param & CHKFILENAME_OPEN) == 0 ? OFN_OVERWRITEPROMPT : 0), 
 		CStringLoad(IDS_FILEDLGALLFILE), m_pMainWnd, 0, (m_ExtFileDlgMode == 0 ? TRUE : FALSE), m_ExtFileDlgMode, this);
 
 	if ( DpiAwareDoModal(dlg, m_ExtFileDlgMode != 0 ? REQDPICONTEXT_SCALED : REQDPICONTEXT_AWAREV2) != IDOK )
