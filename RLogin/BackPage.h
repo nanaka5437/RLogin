@@ -57,6 +57,7 @@ protected:
 	afx_msg void OnDrawItem(int nIDCtl, LPDRAWITEMSTRUCT lpDrawItemStruct);
 	afx_msg void OnUpdateEdit();
 	afx_msg void OnUpdateSlider(NMHDR *pNMHDR, LRESULT *pResult);
+	afx_msg void OnHScroll(UINT nSBCode, UINT nPos, CScrollBar* pScrollBar);
 	afx_msg void OnStnClickedTabTextColor();
 	afx_msg void OnStnClickedTabBackColor();
 	afx_msg void OnSettingChange(UINT uFlags, LPCTSTR lpszSection);

@@ -71,6 +71,7 @@ BEGIN_MESSAGE_MAP(CBackPage, CTreePage)
 	ON_CBN_EDITUPDATE(IDC_TEXTFORMAT,&CBackPage::OnUpdateEdit)
 	ON_NOTIFY(NM_RELEASEDCAPTURE, IDC_BITMAPALPHA, &CBackPage::OnUpdateSlider)
 	ON_NOTIFY(NM_RELEASEDCAPTURE, IDC_BITMAPBLEND, &CBackPage::OnUpdateSlider)
+	ON_WM_HSCROLL()
 	ON_STN_CLICKED(IDC_TABTEXTCOL, &CBackPage::OnStnClickedTabTextColor)
 	ON_STN_CLICKED(IDC_TABBACKCOL, &CBackPage::OnStnClickedTabBackColor)
 	ON_WM_SETTINGCHANGE()
@@ -267,6 +268,15 @@ void CBackPage::OnDrawItem(int nIDCtl, LPDRAWITEMSTRUCT lpDrawItemStruct)
 		CTreePage::OnDrawItem(nIDCtl, lpDrawItemStruct);
 }
 
+void CBackPage::OnHScroll(UINT nSBCode, UINT nPos, CScrollBar* pScrollBar)
+{
+	if ( pScrollBar != NULL && nSBCode == TB_ENDTRACK ) {
+		SetModified(TRUE);
+		m_pSheet->m_ModFlag |= UMOD_TEXTRAM;
+	}
+
+	CTreePage::OnHScroll(nSBCode, nPos, pScrollBar);
+}
 void CBackPage::OnUpdateSlider(NMHDR *pNMHDR, LRESULT *pResult)
 {
 	SetModified(TRUE);

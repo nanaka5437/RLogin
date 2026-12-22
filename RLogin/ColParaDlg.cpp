@@ -625,6 +625,10 @@ void CColParaDlg::OnVScroll(UINT nSBCode, UINT nPos, CScrollBar* pScrollBar)
 		case IDC_SLIDER_HUECOL:
 			SetDarkLight();
 			InvalidateRect(m_InvRect, FALSE);
+			if ( nSBCode == TB_ENDTRACK ) {
+				SetModified(TRUE);
+				m_pSheet->m_ModFlag |= UMOD_COLTAB;
+			}
 			break;
 		}
 	}
