@@ -543,33 +543,39 @@ CBuffer *CIConv::ExtFromConv(CBuffer *in)
 	switch(m_Mode & 0x00FF) {
 	case 0x03:	// JIS_X0213-2000.1			EUC-JISX0213
 		m_SaveBuf.Clear();
-		for ( ; len > 0 ; len-- ) {
-			if ( len > 1 && p[0] >= 0x21 && p[0] <= 0x7E && p[1] >= 0x21 && p[1] <= 0x7E ) {
+		while ( len > 0 ) {
+			if ( len >= 2 && p[0] >= 0x21 && p[0] <= 0x7E && p[1] >= 0x21 && p[1] <= 0x7E ) {
 				m_SaveBuf.PutByte(p[0] | 0x80);
 				m_SaveBuf.PutByte(p[1] | 0x80);
 				p += 2;
+				len -= 2;
 			} else if ( p[0] >= 0x80 ) {
 				m_SaveBuf.PutByte(0x8E);
 				m_SaveBuf.PutByte(*(p++));
+				len--;
 			} else {
 				m_SaveBuf.PutByte(*(p++));
+				len--;
 			}
 		}
 		in = &m_SaveBuf;
 		break;
 	case 0x04:	// JIS_X0213-2000.2			EUC-JISX0213
 		m_SaveBuf.Clear();
-		for ( ; len > 0 ; len-- ) {
-			if ( len > 1 && p[0] >= 0x21 && p[0] <= 0x7E && p[1] >= 0x21 && p[1] <= 0x7E ) {
+		while ( len > 0 ) {
+			if ( len >= 2 && p[0] >= 0x21 && p[0] <= 0x7E && p[1] >= 0x21 && p[1] <= 0x7E ) {
 				m_SaveBuf.PutByte(0x8F);
 				m_SaveBuf.PutByte(p[0] | 0x80);
 				m_SaveBuf.PutByte(p[1] | 0x80);
 				p += 2;
+				len -= 2;
 			} else if ( p[0] >= 0x80 ) {
 				m_SaveBuf.PutByte(0x8E);
 				m_SaveBuf.PutByte(*(p++));
+				len--;
 			} else {
 				m_SaveBuf.PutByte(*(p++));
+				len--;
 			}
 		}
 		in = &m_SaveBuf;
@@ -633,19 +639,24 @@ void CIConv::ExtToConv(CBuffer *out)
 			int len = out->GetSize();
 			BYTE *p = out->GetPtr();
 			m_SaveBuf.Clear();
-			for ( ; len > 0 ; len-- ) {
-				if ( len > 3 && p[0] == 0x8F && p[1] >= 0xA1 && p[2] >= 0xA1 ) {
+			while ( len > 0 ) {
+				if ( len >= 3 && p[0] == 0x8F && p[1] >= 0xA1 && p[2] >= 0xA1 ) {
 					m_SaveBuf.PutByte('?');
 					p += 3;
-				} else if ( len > 2 && p[0] == 0x8E && p[1] >= 0xA1 ) {
+					len -= 3;
+				} else if ( len >= 2 && p[0] == 0x8E && p[1] >= 0xA1 ) {
 					m_SaveBuf.PutByte(p[1]);
 					p += 2;
-				} else if ( len > 2 && p[0] >= 0xA1 && p[1] >= 0xA1 ) {
+					len -= 2;
+				} else if ( len >= 2 && p[0] >= 0xA1 && p[1] >= 0xA1 ) {
 					m_SaveBuf.PutByte(p[0] & 0x7F);
 					m_SaveBuf.PutByte(p[1] & 0x7F);
 					p += 2;
-				} else
+					len -= 2;
+				} else {
 					m_SaveBuf.PutByte(*(p++));
+					len--;
+				}
 			}
 			out->Swap(m_SaveBuf);
 		}
@@ -655,19 +666,24 @@ void CIConv::ExtToConv(CBuffer *out)
 			int len = out->GetSize();
 			BYTE *p = out->GetPtr();
 			m_SaveBuf.Clear();
-			for ( ; len > 0 ; len-- ) {
-				if ( len > 3 && p[0] == 0x8F && p[1] >= 0xA1 && p[2] >= 0xA1 ) {
+			while ( len > 0 ) {
+				if ( len >= 3 && p[0] == 0x8F && p[1] >= 0xA1 && p[2] >= 0xA1 ) {
 					m_SaveBuf.PutByte(p[1] & 0x7F);
 					m_SaveBuf.PutByte(p[2] & 0x7F);
 					p += 3;
-				} else if ( len > 2 && p[0] == 0x8E && p[1] >= 0xA1 ) {
+					len -= 3;
+				} else if ( len >= 2 && p[0] == 0x8E && p[1] >= 0xA1 ) {
 					m_SaveBuf.PutByte(p[1]);
 					p += 2;
-				} else if ( len > 2 && p[0] >= 0xA1 && p[1] >= 0xA1 ) {
+					len -= 2;
+				} else if ( len >= 2 && p[0] >= 0xA1 && p[1] >= 0xA1 ) {
 					m_SaveBuf.PutByte('?');
 					p += 2;
-				} else
+					len -= 2;
+				} else {
 					m_SaveBuf.PutByte(*(p++));
+					len--;
+				}
 			}
 			out->Swap(m_SaveBuf);
 		}
@@ -960,7 +976,7 @@ DWORD CIConv::IConvChar(LPCTSTR from, LPCTSTR to, DWORD ch)
 		if ( (ch & 0xFFFFFF00) != 0 )
 			itmp[n++] = (unsigned char)(ch >> 8);
 		itmp[n++] = (unsigned char)(ch);
-		n = ::MultiByteToWideChar(cp->m_FromCodePage, 0, (LPCSTR)itmp, n, (LPWSTR)otmp, 32);
+		n = ::MultiByteToWideChar(cp->m_FromCodePage, 0, (LPCSTR)itmp, n, (LPWSTR)otmp, (int)(sizeof(otmp) / sizeof(WCHAR)));
 		ch = 0;
 		for ( int i = 0 ; i < n ; i++ )
 			ch = (ch << 16) | (otmp[i * 2 + 1] << 8) | otmp[i * 2];
