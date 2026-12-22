@@ -594,6 +594,7 @@ CHttp3Ctx::CHttp3Ctx(class CFifoProxy *pFifoProxy)
 
 	m_InsertCount = 0;
 	m_DeltaBase = 0;
+	m_SkipLength = 0;
 
 	for ( int n = 0 ; n < QPACK_FIELD_MAX ; n++ ) {
 		if ( m_StaticField.Find(qpack_field_tab[n].name) < 0 )
@@ -922,20 +923,45 @@ void CHttp3Ctx::PutQPackField(class CBuffer *bp, LPCSTR name, LPCSTR value)
 BOOL CHttp3Ctx::GetQPackFrame(class CBuffer *bp, int &type, CBuffer *pData)
 {
 	int lenght;
-	int saveOfs = bp->m_Ofs;
-	int saveLen = bp->m_Len;
+	int saveOfs, saveLen;
+	ULONGLONG frameType, frameLen;
 
-	if ( (type = (int)bp->GetVarInt()) < 0 )
-		return FALSE;
+	for ( ; ; ) {
+		// Payload of an unknown frame, it may be longer than the buffer
+		if ( m_SkipLength > 0 ) {
+			int n = bp->GetSize();
+			if ( (ULONGLONG)n > m_SkipLength )
+				n = (int)m_SkipLength;
+			bp->Consume(n);
+			if ( (m_SkipLength -= n) > 0 )
+				return FALSE;
+		}
 
-	if ( (lenght = (int)bp->GetVarInt()) < 0 )
-		goto CONTINUE;
+		saveOfs = bp->m_Ofs;
+		saveLen = bp->m_Len;
 
-	if ( type > HTTP3_TYPE_MAX_PUSH_ID || lenght > (128 * 1024) ) {
+		if ( (frameType = bp->GetVarInt()) == HTTP3_VARINT_NONE )
+			return FALSE;
+
+		if ( (frameLen = bp->GetVarInt()) == HTTP3_VARINT_NONE )
+			goto CONTINUE;
+
+		if ( frameType <= HTTP3_TYPE_GOAWAY || frameType == 0x08 || frameType == 0x09 || frameType == HTTP3_TYPE_MAX_PUSH_ID )
+			break;
+
+		// RFC 9114 9. Extensions to HTTP/3, unknown frame types must be ignored
+		m_SkipLength = frameLen;
+	}
+
+	// 0x02, 0x06, 0x08, 0x09 are reserved from HTTP/2 and must not be received
+	if ( frameType == 0x02 || frameType == 0x06 || frameType == 0x08 || frameType == 0x09 || frameLen > (128 * 1024) ) {
 		type = HTTP3_TYPE_ERROR;
 		return TRUE;
 	}
-	
+
+	type = (int)frameType;
+	lenght = (int)frameLen;
+
 	if ( bp->GetSize() < lenght )
 		goto CONTINUE;
 

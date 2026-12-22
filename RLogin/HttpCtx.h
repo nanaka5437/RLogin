@@ -128,6 +128,8 @@ public:
 #define	HTTP3_TYPE_MAX_PUSH_ID		0x0d
 #define	HTTP3_TYPE_ERROR			0xFF
 
+#define	HTTP3_VARINT_NONE			((ULONGLONG)(-1))		// CBuffer::GetVarInt incomplete
+
 class CHttp3Ctx : public CObject
 {
 public:
@@ -136,6 +138,7 @@ public:
 	int m_DeltaBase;
 	CPtrArray m_DyamicField;
 	CStaticField m_StaticField;
+	ULONGLONG m_SkipLength;
 
 public:
 	CHttp3Ctx(class CFifoProxy *pFifoProxy);
