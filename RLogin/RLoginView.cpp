@@ -133,6 +133,8 @@ BOOL CViewDropTarget::DescToDrop(CWnd* pWnd, COleDataObject* pDataObject, HGLOBA
 
 			TempPath.Format(_T("%s%s"), TempDir, pGroupDesc->fgd[n].cFileName);
 			if ( !TempFile.Open(TempPath, CFile::modeCreate | CFile::modeWrite | CFile::shareExclusive, NULL) ) {
+				pFile->Close();
+				delete pFile;
 				ThreadMessageBox(_T("OpenFile Error %s"), (LPCTSTR)TempPath);
 				break;
 			}
@@ -145,7 +147,12 @@ BOOL CViewDropTarget::DescToDrop(CWnd* pWnd, COleDataObject* pDataObject, HGLOBA
 				// Release GetFileData Object
 				pFile->Close();
 				delete pFile;
+				pFile = NULL;
 			} catch(...) {
+				if ( pFile != NULL ) {
+					pFile->Close();
+					delete pFile;
+				}
 				ThreadMessageBox(_T("CopyFile Error %s"), (LPCTSTR)TempPath);
 				break;
 			}
