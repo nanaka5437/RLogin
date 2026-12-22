@@ -1889,8 +1889,8 @@ void CTabFlag::SizeCheck(int cols_max, int line_max, int def_tab)
 		return;
 
 	struct _TabFlagParam newParam;
-	newParam.Cols = cols_max;
-	newParam.Line = line_max;
+	newParam.Cols = (m_Param.Cols > cols_max ? m_Param.Cols : cols_max);
+	newParam.Line = (m_Param.Line > line_max ? m_Param.Line : line_max);
 	newParam.Element = (newParam.Cols + 7) / 8;
 	newParam.Size = newParam.Line + newParam.Element + newParam.Line * newParam.Element;
 	BYTE *pNewData = new BYTE[newParam.Size];
