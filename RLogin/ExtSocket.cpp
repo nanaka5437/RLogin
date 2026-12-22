@@ -1627,8 +1627,10 @@ BOOL CExtSocket::ProxyFunc()
 		case PRST_SOCKS5_READCONNECT:
 			if ( !ProxyReadBuff(4) )
 				return (m_ProxyStatus != PRST_NONE ? TRUE : FALSE);
-			if ( *(m_ProxyBuff.GetPos(0)) != 5 || *(m_ProxyBuff.GetPos(1)) != 0 )
+			if ( *(m_ProxyBuff.GetPos(0)) != 5 || *(m_ProxyBuff.GetPos(1)) != 0 ) {
 				m_ProxyStatus = PRST_SOCKS5_ERROR;
+				break;
+			}
 			switch(*(m_ProxyBuff.GetPos(3))) {
 			case 1:
 				m_ProxyLength = 4 + 4 + 2;
@@ -1665,7 +1667,7 @@ BOOL CExtSocket::ProxyFunc()
 			m_pDocument->m_ErrorPrompt = _T("SOCKS5 Proxy Conection Error");
 			m_ProxyLastError = WSAECONNREFUSED;
 			m_ProxyStatus = PRST_NONE;
-			return TRUE;
+			break;
 
 		case PRST_SOCKS5_CHAPSTART:	// SOCKS5 CHAP
 			buf.Clear();
