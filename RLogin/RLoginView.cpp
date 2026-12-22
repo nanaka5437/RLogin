@@ -4496,6 +4496,7 @@ void CRLoginView::OnPrint(CDC* pDC, CPrintInfo* pInfo)
 	CString str;
 	CSize sz;
 	int save_param[11];
+	BOOL bHaveBack = m_HaveBack;
 
 	if ( !pDoc->m_TextRam.IsInitText() )
 		return;
@@ -4543,10 +4544,11 @@ void CRLoginView::OnPrint(CDC* pDC, CPrintInfo* pInfo)
 	pDoc->m_TextRam.m_ColTab[pDoc->m_TextRam.m_DefAtt.std.bcol] = RGB(255, 255, 255);
 
 	pDoc->m_TextRam.m_ScrnOffset.SetRect(box.left, box.top, 0, 0);
+	m_HaveBack = FALSE;
 
 	pDoc->m_TextRam.DrawVram(pDC, 0, 0, m_Cols, m_Lines, this, TRUE);
 
-	font.CreateFont(72, 0, 0, 0, 0, FALSE, 0, 0, ANSI_CHARSET, OUT_CHARACTER_PRECIS, CLIP_CHARACTER_PRECIS, DEFAULT_QUALITY, FIXED_PITCH | FF_MODERN, _T(""));
+	font.CreateFont(MulDiv(72, pDC->GetDeviceCaps(LOGPIXELSY), 600), 0, 0, 0, 0, FALSE, 0, 0, ANSI_CHARSET, OUT_CHARACTER_PRECIS, CLIP_CHARACTER_PRECIS, DEFAULT_QUALITY, FIXED_PITCH | FF_MODERN, _T(""));
 	pOldFont = pDC->SelectObject(&font);
 
 	pDC->SetTextColor(RGB(0, 0, 0));
@@ -4577,6 +4579,9 @@ void CRLoginView::OnPrint(CDC* pDC, CPrintInfo* pInfo)
 	pDoc->m_TextRam.m_ScrnOffset.bottom = save_param[9];
 
 	m_TopOffset = save_param[10];
+
+	m_HaveBack = bHaveBack;
+	Invalidate(FALSE);		// the cell sizes are those of the page
 }
 
 #if defined(USE_DIRECTWRITE) && defined(USE_DIRECT2D)
