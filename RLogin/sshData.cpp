@@ -4340,6 +4340,8 @@ int CIdKey::SaveRsa1Key(FILE *fp, LPCTSTR pass)
 	out.PutBIGNUM(iqmp);
 	out.PutBIGNUM(q);
 	out.PutBIGNUM(p);
+	while ( (out.GetSize() % 8) != 0 )
+		out.Put8Bit(0);
 
 	CCipher cip;
 	CBuffer key;
@@ -4402,10 +4404,10 @@ int CIdKey::LoadRsa1Key(FILE *fp, LPCTSTR pass)
 			throw _T("idkey rsa1 check error");
 
 		{
-			BIGNUM *d = buf.GetBIGNUM(NULL);
-			BIGNUM *iqmp = buf.GetBIGNUM(NULL);
-			BIGNUM *q = buf.GetBIGNUM(NULL);
-			BIGNUM *p = buf.GetBIGNUM(NULL);
+			BIGNUM *d = out.GetBIGNUM(NULL);
+			BIGNUM *iqmp = out.GetBIGNUM(NULL);
+			BIGNUM *q = out.GetBIGNUM(NULL);
+			BIGNUM *p = out.GetBIGNUM(NULL);
 
 			RSA_set0_key(m_Rsa, NULL, NULL, d);		// n,e check
 			RSA_set0_factors(m_Rsa, p, q);
