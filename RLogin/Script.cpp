@@ -1622,6 +1622,8 @@ CScript::~CScript(void)
 {
 	CScriptValue *sp;
 
+	CloseWnd();
+
 	((CRLoginApp *)AfxGetApp())->DelIdleProc(IDLEPROC_SCRIPT, this);
 
 	((CMainFrame *)AfxGetMainWnd())->DelTimerEvent(this);
@@ -1649,6 +1651,51 @@ CScript::~CScript(void)
 
 //////////////////////////////////////////////////////////////////////
 
+static BOOL IsValueMember(CScriptValue *top, void *ptr)
+{
+	if ( (void *)top == ptr )
+		return TRUE;
+	for ( int n = 0 ; n < top->GetSize() ; n++ ) {
+		if ( top->m_Array[n] != NULL && IsValueMember((CScriptValue *)(top->m_Array[n]), ptr) )
+			return TRUE;
+	}
+	return FALSE;
+}
+void CScript::AddWnd(CWnd *pWnd)
+{
+	// forget the windows that are already closed
+	for ( int n = 0 ; n < m_WndList.GetSize() ; ) {
+		if ( CWnd::FromHandlePermanent((HWND)m_WndList[n + 1]) != (CWnd *)m_WndList[n] )
+			m_WndList.RemoveAt(n, 2);
+		else
+			n += 2;
+	}
+	if ( pWnd->GetSafeHwnd() != NULL ) {
+		m_WndList.Add(pWnd);
+		m_WndList.Add(pWnd->GetSafeHwnd());
+	}
+}
+void CScript::CloseWnd()
+{
+	for ( int n = 0 ; n < m_WndList.GetSize() ; n += 2 ) {
+		CWnd *pWnd = (CWnd *)m_WndList[n];
+
+		if ( CWnd::FromHandlePermanent((HWND)m_WndList[n + 1]) != pWnd )
+			continue;
+
+		// the variable of the window can be gone before the window
+		if ( pWnd->IsKindOf(RUNTIME_CLASS(CStatusDlg)) ) {
+			if ( !IsValueMember(&m_Data, ((CStatusDlg *)pWnd)->m_pValue) )
+				((CStatusDlg *)pWnd)->m_pValue = NULL;
+		} else {
+			if ( !IsValueMember(&m_Data, ((CTempWnd *)pWnd)->m_pValue) )
+				((CTempWnd *)pWnd)->m_pValue = NULL;
+		}
+
+		pWnd->DestroyWindow();
+	}
+	m_WndList.RemoveAll();
+}
 int	CScript::InChar(int ch, CHAR *ptn)
 {
     int n;
@@ -4327,6 +4374,7 @@ int CScript::TextWnd(int cmd, CScriptValue &local)
 		if ( pWnd->Create(IDD_STATUS_DLG, CWnd::GetDesktopWindow()) ) {
 			pWnd->ShowWindow(SW_SHOW);
 			pWnd->SetStatusText((LPCTSTR)(base->GetAt(_T("StatusText"))));
+			AddWnd(pWnd);
 		}
 		break;
 	case 2:		// textwnd.close()
@@ -4672,6 +4720,7 @@ int CScript::Dialog(int cmd, CScriptValue &local)
 					WS_POPUP  | WS_CAPTION | WS_SYSMENU | WS_BORDER,	// WS_VISIBLE
 					rect, AfxGetMainWnd(), NULL, NULL) ) {
 				(*acc) = (int)1;
+				AddWnd(pWnd);
 
 				CRect client;
 				pWnd->GetClientRect(client);
@@ -7869,7 +7918,7 @@ void CTempWnd::FuncCall(int nID)
 }
 BOOL CTempWnd::OnCmdMsg(UINT nID, int nCode, void* pExtra, AFX_CMDHANDLERINFO* pHandlerInfo)
 {
-	if ( nID < 3000 || nID > 5000 )
+	if ( m_pValue == NULL || nID < 3000 || nID > 5000 )
 		goto SKIP;
 
 	switch(nCode) {
