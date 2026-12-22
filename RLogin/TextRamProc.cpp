@@ -4701,7 +4701,8 @@ void CTextRam::fc_DECRSPS(DWORD ch)
 			LOCATE(node.GetVal(1) - 1, node.GetVal(0) - 1);
 		}
 		if ( node.GetSize() > 2 ) {					// Pp
-			m_Page = node.GetVal(2) - 1;
+			if ( (n = node.GetVal(2) - 1) >= 0 && n <= 100 )
+				m_Page = n;
 		}
 		if ( node.GetSize() > 3 ) {					// Srend
 			n = node[3][0];
@@ -4735,10 +4736,12 @@ void CTextRam::fc_DECRSPS(DWORD ch)
 				DisableOption(TO_DECOM);
 		}
 		if ( node.GetSize() > 6 ) {					// Pgl
-			m_BankGL = node[6][0];
+			if ( (n = node.GetVal(6)) >= 0 && n <= 3 )
+				m_BankGL = n;
 		}
 		if ( node.GetSize() > 7 ) {					// Pgr
-			m_BankGR = node[7][0];
+			if ( (n = node.GetVal(7)) >= 0 && n <= 3 )
+				m_BankGR = n;
 		}
 
 		cset[0] = m_FontTab[m_BankTab[m_KanjiMode][0]].m_CodeSet;
