@@ -385,7 +385,12 @@ void CHttp2Ctx::SendHPackFrameQueBuffer()
 }
 void CHttp2Ctx::SendHPackFrameBuffer(CBuffer *bp)
 {
-	if ( m_Http2WindowBytes[HTTP2_TOTAL_SERVER] < (bp->GetSize() - 9) ) {
+	// RFC 9113 5.2.1 : only DATA frames are subject to flow control
+	if ( *(bp->GetPos(3)) != HTTP2_TYPE_DATA ) {
+		m_pFifoProxy->Write(FIFO_STDOUT, bp->GetPtr(), bp->GetSize());
+
+	// keep the order of DATA frames while older ones are still queued
+	} else if ( !m_SendQue.IsEmpty() || m_Http2WindowBytes[HTTP2_TOTAL_SERVER] < (bp->GetSize() - 9) ) {
 		CBuffer *pQue = new CBuffer(bp->GetSize());
 		pQue->Apend(bp->GetPtr(), bp->GetSize());
 		m_SendQue.AddTail(pQue);
