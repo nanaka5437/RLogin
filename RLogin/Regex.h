@@ -103,6 +103,8 @@ enum RegCmdType {
 #define	REG_BLOCK_NEGRIGHT	4
 #define	REG_BLOCK_NEGLEFT	5
 
+#define	REG_LOOP_MAXSAME	4			// repetitions of one loop at the same character
+
 #define	REG_TRACK_MAXSTEP	200000		// backtracking steps for one character
 
 #define	REG_NQFLAG_GREED	001
@@ -190,6 +192,8 @@ public:
 	CRegExRes			m_Work;
 	CRegExRes			m_Done;
 	CDWordArray			m_Counter;
+	CDWordArray			m_LoopPos;		// position of the last repetition
+	CDWordArray			m_LoopSame;		// and how often it was repeated there
 	CStringD			m_Str;
 	int					m_Pos;
 	int					m_Seq;
