@@ -275,7 +275,7 @@ enum CScriptVCpuCode
 		CM_JMP,			CM_RET,			CM_CALL,
 		CM_ADDINDEX,	CM_INDEX,
 		CM_VALCLEAR,	CM_VALWITHKEY,	CM_VALARRAY,
-		CM_FOREACH,		CM_EACHWITHKEY,
+		CM_FOREACH,		CM_EACHWITHKEY,	CM_DROP,
 };
 
 typedef struct _ScriptFunc
@@ -300,9 +300,13 @@ public:
 	int					m_StartPos;
 	CDWordArray			m_BreakAddr;
 	int					m_CaseAddr;
+	int					m_DefAddr;		// default: of switch
+	int					m_StackUse;		// stack entries kept while inside
+	BOOL				m_bContFwd;		// continue jumps forward (do-while)
+	CDWordArray			m_ContAddr;
 	class CScriptLoop	*m_Next;
 
-	inline CScriptLoop() { m_StartPos = 0; m_CaseAddr = 0; m_Next = NULL; };
+	inline CScriptLoop() { m_StartPos = 0; m_CaseAddr = 0; m_DefAddr = (-1); m_StackUse = 0; m_bContFwd = FALSE; m_Next = NULL; };
 };
 
 typedef struct _ScriptDebug {
