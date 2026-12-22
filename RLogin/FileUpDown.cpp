@@ -881,6 +881,7 @@ void CFileUpDown::DownLoad()
 ENDOFRET:
 	if ( m_FileHandle != NULL )
 		fclose(m_FileHandle);
+	m_FileHandle = NULL;
 	UpDownClose();
 }
 
