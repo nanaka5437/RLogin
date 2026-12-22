@@ -399,8 +399,19 @@ BOOL CCommandLineInfoEx::ParseUrl(const TCHAR* pszParam)
 
 	if ( !argv.IsEmpty() ) {
 		CStringIndex index;
+		// A URL may come from a web page or a mail
+		static const LPCTSTR allow[] = {
+			_T("ip"), _T("port"), _T("user"), _T("pass"), _T("term"), _T("title"),
+			_T("login"), _T("telnet"), _T("ssh"), _T("sx"), _T("sy"), _T("cx"), _T("cy"),
+			_T("inuse"), _T("inusea"), _T("inpane"), _T("req"), _T("darkoff"), NULL
+		};
 		index.GetQueryString(argv);
 		for ( n = 0 ; n < index.GetSize() ; n++ ) {
+			for ( i = 0 ; allow[i] != NULL && _tcsicmp(allow[i], index[n].GetIndex()) != 0 ; )
+				i++;
+			if ( allow[i] == NULL )
+				continue;
+			m_PasStat = 0;
 			if ( index[n].IsEmpty() ) {
 				ParseParam(index[n].GetIndex(), TRUE, FALSE);
 			} else {
