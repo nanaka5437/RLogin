@@ -2919,7 +2919,7 @@ void CBuffer::Hash(LPCTSTR algo, LPCSTR str)
 		md = EVP_whirlpool();
 
 	else if ( _tcsicmp(algo, _T("sha-1")) == 0 || _tcsicmp(algo, _T("sha1")) == 0 )
-		md = EVP_sha256();
+		md = EVP_sha1();
 	else if ( _tcsicmp(algo, _T("sha-224")) == 0 || _tcsicmp(algo, _T("sha224")) == 0 || _tcsicmp(algo, _T("sha2-224")) == 0 )
 		md = EVP_sha224();
 	else if ( _tcsicmp(algo, _T("sha-256")) == 0 || _tcsicmp(algo, _T("sha256")) == 0 || _tcsicmp(algo, _T("sha2-256")) == 0 )
