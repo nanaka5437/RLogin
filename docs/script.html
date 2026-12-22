@@ -1229,7 +1229,7 @@ cclose();</PRE>
           </TR>
           <TR>
             <TD valign="top">regchar ( <I>char, ptr</I> )</TD>
-            <TD valign="top">1文字(UCS-4)単位で正規表現をチェックする一致した場合は、[0]に一致文字列を返しcharでpos指定した場合には、そのposも返す。</TD>
+            <TD valign="top">1文字(UCS-4)単位で正規表現をチェックする一致した場合は、[0]に一致文字列を返しcharでpos指定した場合には、そのposも返す（一致に使われなかったグループは空文字列で、posは-1）。</TD>
             <TD valign="top">int<BR>
             array</TD>
           </TR>
