@@ -72,8 +72,8 @@ CDynamicField::CDynamicField(LPCSTR name, LPCSTR value)
 }
 CDynamicField::~CDynamicField()
 {
-	delete m_Name;
-	delete m_Value;
+	delete [] m_Name;
+	delete [] m_Value;
 }
 
 ///////////////////////////////////////////////////////
@@ -374,9 +374,10 @@ BOOL CHttp2Ctx::GetHPackFrame(class CBuffer *bp, int &length, int &type, int &fl
 void CHttp2Ctx::SendHPackFrameQueBuffer()
 {
 	while ( !m_SendQue.IsEmpty() ) {
-		CBuffer *bp = (CBuffer *)m_SendQue.RemoveHead();
+		CBuffer *bp = (CBuffer *)m_SendQue.GetHead();
 		if ( m_Http2WindowBytes[HTTP2_TOTAL_SERVER] < (bp->GetSize() - 9) )
 			break;
+		m_SendQue.RemoveHead();
 		m_pFifoProxy->Write(FIFO_STDOUT, bp->GetPtr(), bp->GetSize());
 		m_Http2WindowBytes[HTTP2_TOTAL_SERVER] -= (bp->GetSize() - 9);
 		delete bp;
@@ -384,7 +385,12 @@ void CHttp2Ctx::SendHPackFrameQueBuffer()
 }
 void CHttp2Ctx::SendHPackFrameBuffer(CBuffer *bp)
 {
-	if ( m_Http2WindowBytes[HTTP2_TOTAL_SERVER] < (bp->GetSize() - 9) ) {
+	// RFC 9113 5.2.1 : only DATA frames are subject to flow control
+	if ( *(bp->GetPos(3)) != HTTP2_TYPE_DATA ) {
+		m_pFifoProxy->Write(FIFO_STDOUT, bp->GetPtr(), bp->GetSize());
+
+	// keep the order of DATA frames while older ones are still queued
+	} else if ( !m_SendQue.IsEmpty() || m_Http2WindowBytes[HTTP2_TOTAL_SERVER] < (bp->GetSize() - 9) ) {
 		CBuffer *pQue = new CBuffer(bp->GetSize());
 		pQue->Apend(bp->GetPtr(), bp->GetSize());
 		m_SendQue.AddTail(pQue);
