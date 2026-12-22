@@ -3075,6 +3075,8 @@ void CGrapWnd::SixelData(int ch)
 			} else if ( ch == '-' ) {		// DECGNL Graphics Next Line				-
 				m_SixelPointX   = 0;
 				m_SixelPointY  += 6;
+				if ( m_SixelPointY > GRAPMAX_Y )
+					m_SixelPointY = GRAPMAX_Y;
 				m_SixelRepCount = 1;
 
 				m_BlockX = (m_SixelWidth  * m_AspX / ASP_DIV + m_CellX - 1) / m_CellX;
@@ -3214,6 +3216,10 @@ void CGrapWnd::SixelData(int ch)
 						m_SixelPointX += m_SixelRepCount;
 					}
 				}
+
+				// m_SixelRepCount <= m_MaxX <= GRAPMAX_X, so the next addition can not overflow
+				if ( m_SixelPointX > GRAPMAX_X )
+					m_SixelPointX = GRAPMAX_X;
 
 				m_SixelRepCount = 1;
 			}
