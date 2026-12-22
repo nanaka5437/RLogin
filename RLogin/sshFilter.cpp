@@ -554,8 +554,9 @@ void CFifoAgent::ReceiveBuffer(CBuffer *bp)
 				int n, i = 0;
 				CIdKey *pKey;
 				CBuffer data, work;
+				BOOL bLock = ((Cssh *)m_pSock)->IsAgentLock();
 
-				for ( n = 0 ; n < m_IdKeyTab.GetSize() ; n++ ) {
+				for ( n = 0 ; !bLock && n < m_IdKeyTab.GetSize() ; n++ ) {
 					pKey = &(m_IdKeyTab[n]);
 					DocMsgRemoteStr(pKey->m_Name, mbs);
 					if ( pKey->m_Type == IDKEY_RSA1 ) {
@@ -600,7 +601,7 @@ void CFifoAgent::ReceiveBuffer(CBuffer *bp)
 
 				key.GetBlob(&blob);
 
-				if ( (pkey = GetIdKey(&key, m_PassName)) != NULL ) {
+				if ( !((Cssh *)m_pSock)->IsAgentLock() && (pkey = GetIdKey(&key, m_PassName)) != NULL ) {
 					int saveNid = pkey->m_Nid;
 					if ( (pkey->m_Type & IDKEY_TYPE_MASK) == IDKEY_RSA1 || (pkey->m_Type & IDKEY_TYPE_MASK) == IDKEY_RSA2 ) {
 						switch(flag & (SSH_AGENT_RSA_SHA2_256 | SSH_AGENT_RSA_SHA2_512)) {
