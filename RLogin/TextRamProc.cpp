@@ -8333,9 +8333,9 @@ void CTextRam::fc_DECRQCRA(DWORD ch)
 
 	} else {
 		pSave = GETPAGE(page);
-		for ( y = m_AnsiPara[2] ; y <= (int)m_AnsiPara[4] ; y++ ) {
+		for ( y = m_AnsiPara[2] ; pSave != NULL && y <= (int)m_AnsiPara[4] && y < pSave->m_Lines ; y++ ) {
 			vp = pSave->m_pCharCell + m_AnsiPara[3] + pSave->m_Cols * y;
-			for ( x = m_AnsiPara[3] ; x <= (int)m_AnsiPara[5] ; x++, vp++ )
+			for ( x = m_AnsiPara[3] ; x <= (int)m_AnsiPara[5] && x < pSave->m_Cols ; x++, vp++ )
 				sum += (DWORD)(*vp);
 		}
 	}
