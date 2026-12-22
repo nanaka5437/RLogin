@@ -92,6 +92,7 @@ enum RegCmdType {
 	RGE_CHKMAP, RGE_NEGMAP,
 	RGE_RANGECHAR, RGE_NEGCHAR,
 	RGE_NOCASE, RGE_CASE,
+	RGE_BACKREF,
 	RGE_NONE,
 };
 
@@ -99,6 +100,10 @@ enum RegCmdType {
 #define	REG_BLOCK_RIGHT		1
 #define	REG_BLOCK_LEFT		2
 #define	REG_BLOCK_NONE		3
+#define	REG_BLOCK_NEGRIGHT	4
+#define	REG_BLOCK_NEGLEFT	5
+
+#define	REG_TRACK_MAXSTEP	200000		// backtracking steps for one character
 
 #define	REG_NQFLAG_GREED	001
 #define	REG_NQFLAG_LOOP		002
@@ -207,6 +212,19 @@ public:
 #define	REG_FLAG_NOCASE		0010
 #define	REG_FLAG_ESCPAR		0020
 
+// Entry of the backtracking stack
+typedef struct _RegTrackBack {
+	CRegExNode	*m_Node;
+	int			m_Pos;
+	int			m_Flag;
+	int			m_UndoLen;
+} REGTRACKBACK;
+
+typedef struct _RegTrackUndo {
+	int			m_Idx;
+	int			m_Value;
+} REGTRACKUNDO;
+
 class CRegEx : public CObject
 {
 public:
@@ -238,6 +256,23 @@ public:
 	COMPSTRBUF	*m_CompStrBuf;
 	CString		m_ErrMsg;
 	int			m_CompleFlag;
+
+	// backtracking matcher, used if the pattern needs it
+	BOOL		m_bTrack;
+	CDWordArray	m_CapArg;			// capture group number - 1 -> m_Arg index
+	CStringD	m_TrackStr;
+	CRegExIdx	m_TrackIdx;
+	int			m_TrackTop;			// start of the current attempt
+	int			m_TrackLast;		// end of the last reported REG_MATCHMORE
+	BOOL		m_bTrackRest;		// characters left after a finished match
+	int			m_TrackLimit;
+	int			m_TrackStep;
+	BOOL		m_bTrackHitEnd;		// more characters can change the result
+	CArray<int, int>	m_TrackVal;
+	CArray<REGTRACKBACK, REGTRACKBACK &>	m_TrackBack;
+	int			m_TrackBackLen;
+	CArray<REGTRACKUNDO, REGTRACKUNDO &>	m_TrackUndo;
+	int			m_TrackUndoLen;
 
 	CRegEx();
 	CRegEx(int CompleFlag);
@@ -273,6 +308,15 @@ public:
 	DCHAR RevLowerUpeer(DCHAR ch);
 	void MatchCharInit();
 	BOOL MatchChar(DCHAR ch, int idx, CRegExRes *res);
+	BOOL MatchNext(CRegExRes *res);
+
+	void TrackInit();
+	void TrackSet(int idx, int value);
+	void TrackPush(CRegExNode *np, int pos, int Flag);
+	void TrackUndoTo(int len);
+	BOOL TrackCheckChar(CRegExNode *np, DCHAR ch, int Flag);
+	int TrackFixLen(CRegExNode *np, CRegExNode *ep);
+	int TrackRun(CRegExNode *top, CRegExNode *ep, int &pos, int target, int reject, int Flag);
 
 	static LPCTSTR SimpleRegEx(LPCTSTR str, int flag);
 };

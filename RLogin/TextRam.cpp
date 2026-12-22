@@ -2842,7 +2842,7 @@ void CTextRam::HisRegCheck(DWORD ch, DWORD pos)
 		}
 
 	} else {
-		if ( m_MarkReg.MatchChar(ch, pos, &res) ) {
+		if ( m_MarkReg.MatchChar(ch, pos, &res) ) do {
 			if ( res.GetSize() > 0 ) {
 				i = 0;	// for ( i = 0 ; i < res.GetSize() ; i++ ) {
 				for ( a = res[i].m_SPos ; a < res[i].m_EPos && a < res.m_Idx.GetSize() ; a++ ) {
@@ -2850,7 +2850,7 @@ void CTextRam::HisRegCheck(DWORD ch, DWORD pos)
 						GETVRAM(res.m_Idx[a] % m_ColsMax, res.m_Idx[a] / m_ColsMax - m_HisPos)->m_Vram.attr |= ATT_SMARK;
 				}
 			}
-		}
+		} while ( m_MarkReg.MatchNext(&res) );
 	}
 }
 void CTextRam::HisMarkClear()
