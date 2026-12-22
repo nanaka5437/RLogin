@@ -173,6 +173,9 @@ void CSyncSock::ThreadCommand(int cmd)
 			m_pDoc->DoDropFile();
 		m_ResvDoit = FALSE;
 
+		if ( m_AbortFlag )
+			m_ResvPath.RemoveAll();
+
 		if ( m_pProgDlg != NULL )
 			m_pProgDlg->DestroyWindow();
 		m_pProgDlg = NULL;
@@ -209,7 +212,7 @@ void CSyncSock::ThreadCommand(int cmd)
 		m_pProgDlg->SetRange(m_pLongLong[0], m_pLongLong[1]);
 		break;
 	case THCMD_CHECKPATH:
-		if ( !m_ResvPath.IsEmpty() ) {
+		if ( (m_Param & CHKFILENAME_OPEN) != 0 && !m_ResvPath.IsEmpty() ) {
 			m_PathName = m_ResvPath.RemoveHead();
 			// ファイルドロップ時は、m_MultiFileがFALSE
 			// ファイルダイアログ拡張時は、毎回オプションを確認するようにした
