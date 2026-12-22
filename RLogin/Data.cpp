@@ -6147,7 +6147,8 @@ void CServerEntry::ScriptValue(int cmds, class CScriptValue &value, int mode)
 	case 13:				// Document.Entry.Chat
 		m_ChatScript.SetString(str);
 		value.SetStr(str, mode);
-		m_ChatScript.GetString(str);
+		if ( mode == DOC_MODE_SAVE )
+			m_ChatScript.GetString(str);
 		break;
 
 	case 14:				// Document.Entry.Proxy
@@ -9686,9 +9687,13 @@ void CParamTab::ScriptValue(int cmds, class CScriptValue &value, int mode)
 		break;
 	case 4:					// Document.ssh.Environ
 		if ( mode == DOC_MODE_SAVE ) {
+			CStringIndex old;
+			old.GetString(m_ExtEnvStr);
 			env.RemoveAll();
-			for ( n = 0 ; n < value.GetSize() ; n++ )
+			for ( n = 0 ; n < value.GetSize() ; n++ ) {
 				env[value[n].m_Index].m_String = (LPCTSTR)value[n];
+				env[value[n].m_Index].m_Value  = ((i = old.Find(value[n].m_Index)) >= 0 ? old[i].m_Value : 1);
+			}
 			env.SetString(m_ExtEnvStr);
 		} else if ( mode == DOC_MODE_IDENT ) {
 			env.GetString(m_ExtEnvStr);
