@@ -7686,7 +7686,7 @@ int CTempWnd::OnCreate(LPCREATESTRUCT lpCreateStruct)
 			dp->GetAt(_T("pWnd")) = (void *)pWnd;
 			dp->GetAt(_T("Group")) = group = n;
 			if ( (state == BST_CHECKED) )
-				sp->GetAt(_T("Child")).GetAt(group).GetAt(_T("Value")) = (int)(n - group);
+				sp->GetAt(group).GetAt(_T("Value")) = (int)(n - group);
 		} else if ( _stricmp(type, "radio") == 0 ) {
 			CButton *pWnd = new CButton;
 			pWnd->Create(text, BS_AUTORADIOBUTTON | WS_TABSTOP | style, rect, this, 3000 + n);
@@ -7695,7 +7695,7 @@ int CTempWnd::OnCreate(LPCREATESTRUCT lpCreateStruct)
 			dp->GetAt(_T("pWnd")) = (void *)pWnd;
 			dp->GetAt(_T("Group")) = group;
 			if ( group >= 0 && (state == BST_CHECKED) )
-				sp->GetAt(_T("Child")).GetAt(group).GetAt(_T("Value")) = (int)(n - group);
+				sp->GetAt(group).GetAt(_T("Value")) = (int)(n - group);
 
 		} else if ( _stricmp(type, "group") == 0 ) {
 			CButton *pWnd = new CButton;
