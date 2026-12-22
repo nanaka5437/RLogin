@@ -7399,6 +7399,8 @@ void CTextRam::fc_DECDSR(DWORD ch)
 			else if ( y >= m_Margin.bottom )
 				y = m_Margin.bottom - 1;
 
+			UNGETSTR(_T("%s?%d;%d;%dR"), m_RetChar[RC_CSI], y - m_Margin.top + 1, x - m_Margin.left + 1, m_Page + 1);
+
 		} else
 			UNGETSTR(_T("%s?%d;%d;%dR"), m_RetChar[RC_CSI], m_CurY + 1, m_CurX + 1, m_Page + 1);
 		break;
