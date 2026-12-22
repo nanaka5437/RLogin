@@ -1014,7 +1014,7 @@ int CZModem::ZDownFile()
 		ZSetLongHeader(Txpos);
 		ZSendHexHeader(4, ZCRC, Txhdr);
 
-		if ( ZReceiveHeader(Rxhdr, 0) != ZCRC || crc != Rxpos ) {
+		if ( ZReceiveHeader(Rxhdr, 0) != ZCRC || (DWORD)crc != (DWORD)Rxpos ) {
 			fclose(fp);
 			fp = NULL;
 			Txpos = 0;
