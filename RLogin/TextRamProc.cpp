@@ -9208,7 +9208,12 @@ void CTextRam::iTerm2Ext(LPCSTR param)
 					CString path;
 					path.Format(_T("%s%s"), ((CRLoginApp *)::AfxGetApp())->GetTempDir(FALSE), (LPCTSTR)name);
 
-					if ( tmp.SaveFile(path) )
+					CString msg;
+					msg.Format(_T("Open the received file ?\n\n%s"), (LPCTSTR)name);
+
+					if ( ::AfxMessageBox(msg, MB_ICONWARNING | MB_YESNO | MB_DEFBUTTON2) != IDYES )
+						bInLine = 0;
+					else if ( tmp.SaveFile(path) )
 						ShellExecute(AfxGetMainWnd()->GetSafeHwnd(), NULL, path, NULL, NULL, SW_NORMAL);
 					else
 						bInLine = 0;
