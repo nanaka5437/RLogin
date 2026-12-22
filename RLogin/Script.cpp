@@ -6091,7 +6091,8 @@ int CScript::Func07(int cmd, CScriptValue &local)
 			acc->RemoveAll();
 			for ( n = 0 ; n < res.GetSize() ; n++ ) {
 				(*acc)[n] = (LPCTSTR)(res.m_Data[n].m_Str);
-				(*acc)[n][_T("pos")] = (int)res.m_Idx[n];
+				if ( res.m_Data[n].m_SPos < res.m_Idx.GetSize() )
+					(*acc)[n][_T("pos")] = (int)res.m_Idx[res.m_Data[n].m_SPos];
 			}
 		} else {
 			(*acc) = (int)0;
