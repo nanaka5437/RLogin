@@ -1049,6 +1049,8 @@ void CServerSelect::OnServInport()
 	CServerEntry Entry;
 	int ver = 0;
 
+	CRLoginDoc::LoadInitOption(*m_pTextRam, *m_pKeyTab, *m_pKeyMac, *m_pParamTab);
+
 	TRY {
 		memset(tmp, 0, 16);
 		for ( n = 0 ; n < 16 && Archive.Read(&(tmp[n]), 1) == 1 ; n++ ) {
