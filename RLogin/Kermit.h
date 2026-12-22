@@ -20,7 +20,7 @@
 
 #define	KMT_ATTR_TIME	001
 #define	KMT_ATTR_MODE	002
-#define	KMT_ATTR_SIZE	003
+#define	KMT_ATTR_SIZE	010
 #define	KMT_ATTR_TYPE	004
 
 class CKermit :	public CSyncSock
