@@ -307,6 +307,19 @@ BOOL CMsgChkDlg::OnInitDialog()
 	if ( m_IconWnd.GetIcon() == NULL )
 		m_IconWnd.ShowWindow(SW_HIDE);
 
+	int def = 0;
+
+	if ( (m_nType & MB_DEFMASK) == MB_DEFBUTTON2 )
+		def = 1;
+	else if ( (m_nType & MB_DEFMASK) == MB_DEFBUTTON3 )
+		def = 2;
+
+	if ( def != 0 && m_BtnRes[def] != IDCLOSE ) {
+		SetDefID(pButton[def]->GetDlgCtrlID());
+		GotoDlgCtrl(pButton[def]);
+		return FALSE;	// focus is set here
+	}
+
 	return TRUE;
 }
 
