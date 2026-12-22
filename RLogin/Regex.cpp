@@ -367,22 +367,6 @@ const CRegExNode & CRegExNode::operator = (CRegExNode &data)
 }
 
 //////////////////////////////////////////////////////////////////////
-// CRegExQue
-
-CRegExQue::CRegExQue(void)
-{
-	m_Next = NULL;
-	m_List = NULL;
-
-	m_Node = NULL;
-	m_Work = NULL;
-	m_Flag = 0;
-}
-CRegExQue::~CRegExQue(void)
-{
-}
-
-//////////////////////////////////////////////////////////////////////
 // CRegExArg
 
 CRegExArg::CRegExArg()
@@ -392,10 +376,6 @@ CRegExArg::CRegExArg()
 	m_Str.Empty();
 
 	m_Del = TRUE;
-	m_Done = FALSE;
-	m_FrArg.RemoveAll();
-	m_BkArg.RemoveAll();
-	m_Flag = 0;
 }
 const CRegExArg & CRegExArg::operator = (CRegExArg &data)
 {
@@ -426,28 +406,7 @@ void CRegExRes::Clear()
 		m_Data[n].m_SPos = m_Data[n].m_EPos = 0;
 		m_Data[n].m_Str.Empty();
 		m_Data[n].m_Del = TRUE;
-		m_Data[n].m_Done = FALSE;
-		m_Data[n].m_FrArg.RemoveAll();
-		m_Data[n].m_BkArg.RemoveAll();
 	}
-}
-
-//////////////////////////////////////////////////////////////////////
-// CRegExWork
-
-CRegExWork::CRegExWork()
-{
-	m_Next = NULL;
-	m_List = NULL;
-
-	m_Pos = 0;
-	m_Seq = 0;
-	m_Die = FALSE;
-	m_DupDone = FALSE;
-	m_Loop = 0;
-}
-CRegExWork::~CRegExWork(void)
-{
 }
 
 //////////////////////////////////////////////////////////////////////
@@ -464,23 +423,11 @@ CRegEx::CRegEx(int CompleFlag)
 CRegEx::~CRegEx()
 {
 	CRegExNode *np;
-	CRegExQue *qp;
-	CRegExWork *wp;
 	COMPSTRBUF *cp;
 
 	while ( (np = m_NodeTop) != NULL ) {
 		m_NodeTop = np->m_List;
 		delete [] np;
-	}
-
-	while ( (qp = m_QueTop) != NULL ) {
-		m_QueTop = qp->m_List;
-		delete [] qp;
-	}
-
-	while ( (wp = m_WorkTop) != NULL ) {
-		m_WorkTop = wp->m_List;
-		delete [] wp;
 	}
 
 	while ( (cp = m_CompStrBuf) != NULL ) {
@@ -492,15 +439,14 @@ CRegEx::~CRegEx()
 void CRegEx::Init(int CompleFlag)
 {
 	m_NodeTop = m_NodeFree = m_NodeHead = NULL;
-	m_QueTop  = m_QueFree  = NULL;
-	m_QueHead[0] = m_QueHead[1] = m_QueHead[2] = NULL;
-	m_WorkTop = m_WorkFree = m_WorkHead = NULL;
-	m_WorkSeq = 0;
 	m_CompStrBuf = NULL;
 	m_ErrMsg.Empty();
 	m_CompleFlag = CompleFlag;
 	m_Arg = m_Count = 0;
-	m_bTrack = FALSE;
+	m_bTrackRef = FALSE;
+	m_SeenNow = 0;
+	m_SeenCount = 0;
+	m_TrackStep = m_TrackMaxStep = m_TrackRunSeq = 0;
 	TrackInit();
 }
 void CRegEx::InitChar(LPCTSTR str)
@@ -950,7 +896,7 @@ CRegExNode *CRegEx::CompileSub(DCHAR endc, enum RegCmdType CaseType)
 					rp->m_Left = AllocNode(RGE_BACKREF);
 					rp = rp->m_Left;
 					rp->m_SChar = m_CapArg[ch - L'1'];
-					m_bTrack = TRUE;
+					m_bTrackRef = TRUE;
 					break;
 				}
 			}
@@ -1060,7 +1006,8 @@ CRegExNode *CRegEx::CompileSub(DCHAR endc, enum RegCmdType CaseType)
 			}
 
 			tp = AllocNode(RGE_LOOPSTART);
-			np = AllocNode(RGE_BRANCHES);
+			np = AllocNode(RGE_LOOPEXIT);
+			np->m_SChar = m_Count;
 			if ( noMore == 1 ) {
 				//   +-------------->+
 				// -(n)-(?)-[a]-(x)-(b)-
@@ -1157,9 +1104,6 @@ CRegExNode *CRegEx::CompileSub(DCHAR endc, enum RegCmdType CaseType)
 			rp->m_Left->m_EChar = m_Arg++;
 			if ( (n & 033) == 0 )
 				m_CapArg.Add(rp->m_Left->m_EChar);
-			// Not for the inline patterns, which are expanded to a lookaround too
-			if ( (n & 003) != 0 && m_CompStrBuf->m_Next == NULL )
-				m_bTrack = TRUE;
 			m_ArgStack.AddHead(rp->m_Left->m_EChar);
 			switch(n & 0700) {
 			case 0100:	// (?i...)
@@ -1269,7 +1213,7 @@ BOOL CRegEx::Compile(LPCTSTR str)
 	m_Arg = 1;
 	m_ArgStack.RemoveAll();
 	m_Count = 0;
-	m_bTrack = FALSE;
+	m_bTrackRef = FALSE;
 	m_CapArg.RemoveAll();
 	TrackInit();
 	RemoveAllNode();
@@ -1421,84 +1365,23 @@ LPCTSTR CRegEx::SimpleRegEx(LPCTSTR str, int flag)
 	return tmp;
 }
 
-void CRegEx::AddQue(int sw, CRegExNode *np, CRegExWork *wp, int Flag)
-{
-	CRegExQue *qp;
-
-	if ( np == NULL )
-		return;
-
-	for ( qp = m_QueHead[sw] ;  qp != NULL ; qp = qp->m_Next ) {
-		if ( qp->m_Node == np ) {
-			// 同じワークの同じノードの場合追加しない（リピート処理で起こりえる）
-			if ( qp->m_Work->m_Seq == wp->m_Seq )
-				return;
-			// 条件付きで別ワークの同じノードを削除
-			else {
-				int qc = (qp->m_Flag & REG_NQFLAG_LOOP) == 0 ? 0 : qp->m_Work->m_Loop;
-				int wc = (Flag & REG_NQFLAG_LOOP) == 0 ? 0 : wp->m_Loop;
-
-				if ( qc == wc ) {
-					if ( qp->m_Work->m_Seq > wp->m_Seq )
-						qp->m_Work = wp;
-					return;
-				}
-			}
-		}
-	}
-
-	if ( m_QueFree == NULL ) {
-		qp = new CRegExQue[REG_TABMEM_SIZE];
-		qp->m_List = m_QueTop;
-		m_QueTop = qp;
-		for ( int n = 0 ; n < REG_TABMEM_SIZE ; n++ ) {
-			qp->m_Next = m_QueFree;
-			m_QueFree = qp++;
-		}
-	}
-	qp = m_QueFree;
-	m_QueFree = qp->m_Next;
-
-	qp->m_Node = np;
-	qp->m_Work = wp;
-	qp->m_Flag = Flag;
-
-	qp->m_Next = m_QueHead[sw];
-	m_QueHead[sw] = qp;
-}
-CRegExQue *CRegEx::HeadQue(int sw)
-{
-	CRegExQue *qp;
-
-	if ( (qp = m_QueHead[sw]) != NULL ) {
-		m_QueHead[sw] = qp->m_Next;
-
-		qp->m_Next = m_QueFree;
-		m_QueFree = qp;
-	}
-
-	return qp;
-}
-
 BOOL CRegEx::MatchStr(LPCTSTR str, CRegExRes *res)
 {
-	int n, len;
+	BOOL rt;
 	CStringD tmp;
+
+	if ( m_NodeHead == NULL )
+		return MatchChar(REGSPCHAR_LINETOP, 0, res);
 
 	tmp = TstrToUni(str);
 	tmp.Insert(0, REGSPCHAR_LINETOP);
 	tmp += REGSPCHAR_LINEEND;
 
-	len = tmp.GetLength();
-
+	TrackSetStr(tmp);
+	rt = MatchNext(res);
 	MatchCharInit();
 
-	for ( n = 0 ; n < len ; n++ ) {
-		if ( MatchChar(tmp[n], n, res) && (res->m_Status == REG_MATCH || res->m_Status == REG_MATCHOVER) )
-			return TRUE;
-	}
-
-	return FALSE;
+	return rt;
 }
 void CRegEx::ConvertRes(LPCWSTR pat, CStringW &buf, CRegExRes *res)
 {
@@ -1521,7 +1404,7 @@ void CRegEx::ConvertRes(LPCWSTR pat, CStringW &buf, CRegExRes *res)
 }
 BOOL CRegEx::ConvertStr(LPCTSTR str, LPCTSTR pat, CString &buf)
 {
-	int n, a, len;
+	int a, len;
 	CStringD tmp, wrk;
 	CStringW wstr;
 	CRegExRes res;
@@ -1533,28 +1416,17 @@ BOOL CRegEx::ConvertStr(LPCTSTR str, LPCTSTR pat, CString &buf)
 
 	len = tmp.GetLength();
 
-	MatchCharInit();
+	TrackSetStr(tmp);
 
-	for ( n = a = 0 ; n < len ; n++ ) {
-		if ( !MatchChar(tmp[n], n, &res) )
-			continue;
-		do {
-			if ( res.m_Status != REG_MATCH && res.m_Status != REG_MATCHOVER )
-				break;
-			// A match has to go on behind the last one
-			if ( (int)res.m_Idx[res[0].m_SPos] < a )
-				continue;
-			while ( a < (int)res.m_Idx[res[0].m_SPos] )
-				wrk += tmp[a++];
-			ConvertRes(TstrToUni(pat), wstr, &res);
-			wrk += wstr;
-			if ( res[0].m_EPos < res.m_Idx.GetSize() )
-				a = res.m_Idx[res[0].m_EPos];
-			else
-				a = n + 1;
-			rt = TRUE;
-		} while ( MatchNext(&res) );
+	for ( a = 0 ; MatchNext(&res) ; ) {
+		while ( a < (int)res.m_Idx[res[0].m_SPos] )
+			wrk += tmp[a++];
+		ConvertRes(TstrToUni(pat), wstr, &res);
+		wrk += wstr;
+		a = (res[0].m_EPos < res.m_Idx.GetSize() ? (int)res.m_Idx[res[0].m_EPos] : len);
+		rt = TRUE;
 	}
+	MatchCharInit();
 
 	while ( a < len )
 		wrk += tmp[a++];
@@ -1564,7 +1436,7 @@ BOOL CRegEx::ConvertStr(LPCTSTR str, LPCTSTR pat, CString &buf)
 }
 int CRegEx::SplitStr(LPCTSTR str, CStringArray &data)
 {
-	int n, a, len;
+	int a, len;
 	CStringD tmp;
 	CRegExRes res;
 
@@ -1574,35 +1446,14 @@ int CRegEx::SplitStr(LPCTSTR str, CStringArray &data)
 
 	len = tmp.GetLength();
 
-	MatchCharInit();
+	TrackSetStr(tmp);
 	data.RemoveAll();
 
-	for ( n = a = 0 ; n < len && m_bTrack ; n++ ) {
-		if ( !MatchChar(tmp[n], n, &res) )
-			continue;
-		do {
-			if ( res.m_Status != REG_MATCH && res.m_Status != REG_MATCHOVER )
-				break;
-			data.Add(UniToTstr(tmp.Mid(a, res.m_Idx[res[0].m_SPos] - a)));
-			if ( res[0].m_EPos < res.m_Idx.GetSize() )
-				a = res.m_Idx[res[0].m_EPos];
-			else
-				a = n + 1;
-		} while ( MatchNext(&res) );
+	for ( a = 0 ; MatchNext(&res) ; ) {
+		data.Add(UniToTstr(tmp.Mid(a, res.m_Idx[res[0].m_SPos] - a)));
+		a = (res[0].m_EPos < res.m_Idx.GetSize() ? (int)res.m_Idx[res[0].m_EPos] : len);
 	}
-
-	for ( ; n < len ; ) {
-		// A match has to go on behind the last one
-		if ( MatchChar(tmp[n], n, &res) && (res.m_Status == REG_MATCH || res.m_Status == REG_MATCHOVER) &&
-				(int)res.m_Idx[res[0].m_SPos] >= a && (res[0].m_EPos >= res.m_Idx.GetSize() || (int)res.m_Idx[res[0].m_EPos] > a) ) {
-			data.Add(UniToTstr(tmp.Mid(a, res.m_Idx[res[0].m_SPos] - a)));
-			if ( res[0].m_EPos < res.m_Idx.GetSize() )
-				n = a = res.m_Idx[res[0].m_EPos];
-			else
-				n = a = n + 1;
-		} else
-			n++;
-	}
+	MatchCharInit();
 
 	if ( a < (len - 1) )
 		data.Add(UniToTstr(tmp.Mid(a, len - 1 - a)));
@@ -1612,20 +1463,7 @@ int CRegEx::SplitStr(LPCTSTR str, CStringArray &data)
 
 void CRegEx::MatchCharInit()
 {
-	CRegExWork *wp;
-
-	while ( HeadQue(0) != NULL );
-	while ( HeadQue(1) != NULL );
-	while ( HeadQue(2) != NULL );
-
 	TrackInit();
-
-	m_WorkSeq = 0;
-	while ( (wp = m_WorkHead) != NULL ) {
-		m_WorkHead = wp->m_Next;
-		wp->m_Next = m_WorkFree;
-		m_WorkFree = wp;
-	}
 }
 DCHAR CRegEx::RevLowerUpeer(DCHAR ch)
 {
@@ -1639,15 +1477,7 @@ DCHAR CRegEx::RevLowerUpeer(DCHAR ch)
 }
 BOOL CRegEx::MatchChar(DCHAR ch, int idx, CRegExRes *res)
 {
-	int i, Pos, Que;
-	int min, max;
-	CRegExNode *np, *ip;
-	CRegExQue *qp, *qtp;
-	CRegExWork *wp, *wtp;
-	CRegExWork *whp = NULL;
-	CRegExWork *wop = NULL;
-	int Flag;
-	DCHAR sch;
+	int i;
 
 	if ( m_NodeHead == NULL ) {
 		if ( res != NULL ) {
@@ -1655,351 +1485,32 @@ BOOL CRegEx::MatchChar(DCHAR ch, int idx, CRegExRes *res)
 			res->m_Status = REG_MATCH;
 		}
 		return TRUE;
-	} else if ( ch == 0 || (ch >= 0x180B && ch <= 0x180D) || (ch >= 0xFE00 && ch <= 0xFE0F) || (ch >= 0xE0100 && ch <= 0xE01EF) )
+	}
+
+	// Keep some characters before the current attempt for (?<=...)
+	if ( m_TrackTop > (REG_MAXREP * 2) ) {
+		i = m_TrackTop - REG_MAXREP;
+		m_TrackStr.Delete(0, i);
+		m_TrackIdx.RemoveAt(0, i);
+		m_TrackTop -= i;
+		if ( m_TrackLast >= 0 )
+			m_TrackLast -= i;
+	}
+
+	if ( !TrackAdd(ch, idx) )
 		return FALSE;
 
-	if ( m_bTrack ) {
-		// Keep some characters before the current attempt for (?<=...)
-		if ( m_TrackTop > (REG_MAXREP * 2) ) {
-			i = m_TrackTop - REG_MAXREP;
-			m_TrackStr.Delete(0, i);
-			m_TrackIdx.RemoveAt(0, i);
-			m_TrackTop -= i;
-			if ( m_TrackLast >= 0 )
-				m_TrackLast -= i;
-		}
-		m_TrackStr += ch;
-		m_TrackIdx.Add(idx);
-		m_bTrackRest = TRUE;
-		return MatchNext(res);
-	}
-
-	if ( m_WorkFree == NULL ) {
-		wp = new CRegExWork[REG_TABMEM_SIZE];
-		wp->m_List = m_WorkTop;
-		m_WorkTop = wp;
-		for ( i = 0 ; i < REG_TABMEM_SIZE ; i++ ) {
-			wp->m_Next = m_WorkFree;
-			m_WorkFree = wp++;
-		}
-	}
-
-	wp = m_WorkFree;
-	m_WorkFree = wp->m_Next;
-
-	wp->m_Next = m_WorkHead;
-	m_WorkHead = wp;
-
-	wp->m_Work.SetSize(m_Arg);
-	wp->m_Done.SetSize(m_Arg);
-	wp->m_Counter.SetSize(m_Count);
-	wp->m_LoopPos.SetSize(m_Count);
-	wp->m_LoopSame.SetSize(m_Count);
-	for ( i = 0 ; i < m_Count ; i++ )
-		wp->m_LoopPos[i] = wp->m_LoopSame[i] = 0;
-	wp->m_DupDone = FALSE;
-	wp->m_Pos = 0;
-	wp->m_Str.Empty();
-	wp->m_Seq = m_WorkSeq++;
-	wp->m_Idx.RemoveAll();
-	AddQue(0, m_NodeHead, wp, 0);
-
-	m_WorkCount = 0;
-	for ( wp = m_WorkHead ; wp != NULL ; wp = wp->m_Next ) {
-		wp->m_Die = TRUE;
-		wp->m_Pos = wp->m_Str.GetLength();
-		wp->m_Str += ch;
-		wp->m_Idx.Add(idx);
-		m_WorkCount++;
-	}
-
-	//TRACE("%d\n", m_WorkCount);
-
-	for ( Que = 0 ; Que < 2 ; Que++ ) {
-		while ( (qp = HeadQue(Que)) != NULL ) {
-			np = qp->m_Node;
-			wp = qp->m_Work;
-			Flag = qp->m_Flag;
-
-			//TRACE("%d(%d:%d) ", wp->m_Seq, np->m_Type, Que);
-
-			switch(np->m_Type) {
-			case RGE_GROUPSTART:
-				i = np->m_EChar;
-
-				Pos = wp->m_Pos + Que;
-				if ( wp->m_Work[i].m_SPos >= wp->m_Work[i].m_EPos || wp->m_Work[i].m_EPos != Pos )
-					wp->m_Work[i].m_SPos = wp->m_Work[i].m_EPos = Pos;
-
-				wp->m_Work[i].m_FrArg.RemoveAll();
-				wp->m_Work[i].m_BkArg.RemoveAll();
-				wp->m_Work[i].m_Done = FALSE;
-				wp->m_Work[i].m_Flag = Flag;
-
-				AddQue(Que, np->m_Left, wp, Flag);
-				break;
-			case RGE_GROUPEND:
-				i = np->m_Right->m_EChar;
-				wp->m_Work[i].m_EPos = wp->m_Pos + Que;
-				wp->m_Work[i].m_Done = TRUE;
-				wp->m_Work[i].m_Del = (np->m_EChar == REG_BLOCK_STD ? FALSE : TRUE);
-				Flag = wp->m_Work[i].m_Flag;
-
-				while ( !wp->m_Work[i].m_FrArg.IsEmpty() ) {
-					Pos = wp->m_Work[i].m_FrArg.RemoveHead();
-					if ( wp->m_Work[i].m_SPos == wp->m_Work[Pos].m_SPos )
-						wp->m_Work[i].m_SPos = wp->m_Work[Pos].m_SPos = wp->m_Work[Pos].m_EPos;
-				}
-				while ( !wp->m_Work[i].m_BkArg.IsEmpty() ) {
-					Pos = wp->m_Work[i].m_BkArg.RemoveHead();
-					if ( wp->m_Work[i].m_EPos == wp->m_Work[Pos].m_EPos )
-						wp->m_Work[i].m_EPos = wp->m_Work[Pos].m_EPos = wp->m_Work[Pos].m_SPos;
-				}
-
-				wp->m_Work[i].m_Str = wp->m_Str.Mid(wp->m_Work[i].m_SPos, wp->m_Work[i].m_EPos - wp->m_Work[i].m_SPos);
-
-				switch(np->m_EChar) {
-				case REG_BLOCK_RIGHT:		// ...(?=...) or ...(?!...)
-					wp->m_Work[np->m_SChar].m_BkArg.AddHead(i);
-					break;
-				case REG_BLOCK_LEFT:		// (?<=...)... or (?<!...)...
-					wp->m_Work[np->m_SChar].m_FrArg.AddTail(i);
-					break;
-				}
-
-				if ( i == 0 ) {
-					// An empty match is not reported and must not replace a found one
-					if ( wp->m_Work[i].m_SPos < wp->m_Work[i].m_EPos ) {
-						wp->m_Done = wp->m_Work;
-						// 先のワークを優先して後ワークを削除
-						if ( whp == NULL )
-							whp = wp;
-						else if ( whp->m_Seq > wp->m_Seq ) {
-							whp->m_DupDone = TRUE;
-							whp = wp;
-						} else if ( whp->m_Seq < wp->m_Seq )
-							wp->m_DupDone = TRUE;
-					}
-				}
-
-				AddQue(Que, np->m_Left, wp, Flag);
-				break;
-
-			case RGE_LOOPSTART:
-				wp->m_Counter[np->m_SChar] = 0;
-				AddQue(Que, np->m_Left, wp, Flag);
-				if ( np->m_EChar == 0 )
-					AddQue(Que, np->m_Right, wp, Flag);
-				break;
-			case RGE_LOOPEND:
-				i = ++(wp->m_Counter[np->m_SChar]);
-				min = np->m_EChar >> 16;
-				max = np->m_EChar & 0xFFFF;
-				Flag &= ~REG_NQFLAG_LOOP;
-				// Repeating an empty match again and again would not end
-				Pos = wp->m_Pos + Que;
-				if ( (int)wp->m_LoopPos[np->m_SChar] != Pos ) {
-					wp->m_LoopPos[np->m_SChar] = Pos;
-					wp->m_LoopSame[np->m_SChar] = 0;
-				}
-				if ( i >= min )
-					AddQue(Que, np->m_Left, wp, Flag);
-				if ( i < min || (i < max && wp->m_LoopSame[np->m_SChar] < REG_LOOP_MAXSAME) ) {
-					wp->m_LoopSame[np->m_SChar]++;
-					wp->m_Loop = i;
-					AddQue(Que, np->m_Right, wp, Flag | (max < REG_MAXREP ? REG_NQFLAG_LOOP : 0));
-				}
-				break;
-			case RGE_LOOPSHORT:
-				i = np->m_EChar;
-				if ( wp->m_Work[i].m_Done )
-					break;
-				if ( Que > 0 )
-					AddQue(2, np, wp, Flag);
-				else
-					AddQue(Que, np->m_Left, wp, Flag);
-				break;
-
-			case RGE_GREEDSTART:
-				Flag |= REG_NQFLAG_GREED;
-				AddQue(Que, np->m_Left, wp, Flag);
-				break;
-			case RGE_GREEDEND:
-				Flag &= ~REG_NQFLAG_GREED;
-				AddQue(Que, np->m_Left, wp, Flag);
-				break;
-
-			case RGE_BRANCHES:
-				AddQue(Que, np->m_Left,  wp, Flag);
-				AddQue(Que, np->m_Right, wp, Flag);
-				break;
-
-			case RGE_LINETOP:
-				if ( Que > 0 )
-					AddQue(2, np, wp, Flag);
-				else if ( ch == L'\n' || ch == REGSPCHAR_LINETOP )
-					AddQue(1, np->m_Left, wp, Flag);
-				break;
-			case RGE_NEGTOP:
-				if ( Que > 0 )
-					AddQue(2, np, wp, Flag);
-				else if ( ch != L'\n' && ch != REGSPCHAR_LINETOP )
-					AddQue(1, np->m_Left, wp, Flag);
-				break;
-
-			case RGE_LINEBTM:
-				if ( Que > 0 )
-					AddQue(2, np, wp, Flag);
-				else if ( ch == L'\r' || ch == REGSPCHAR_LINEEND )
-					AddQue(1, np->m_Left, wp, Flag);
-				break;
-			case RGE_NEGBTM:
-				if ( Que > 0 )
-					AddQue(2, np, wp, Flag);
-				else if ( ch != L'\r' && ch != REGSPCHAR_LINEEND )
-					AddQue(1, np->m_Left, wp, Flag);
-				break;
-
-			case RGE_CHKMAP:
-				if ( Que > 0 )
-					AddQue(2, np, wp, Flag);
-				else if ( ch >= np->m_SChar && ch <= np->m_EChar && (np->m_Map[(ch - np->m_SChar) / REG_MAPBITS] & (1 << ((ch - np->m_SChar) % REG_MAPBITS))) != 0 )
-					AddQue(1, np->m_Left, wp, Flag);
-				else if ( (Flag & REG_NQFLAG_NOCASE) != 0 && (sch = RevLowerUpeer(ch)) != 0 ) {
-					if ( sch >= np->m_SChar && sch <= np->m_EChar && (np->m_Map[(sch - np->m_SChar) / REG_MAPBITS] & (1 << ((sch - np->m_SChar) % REG_MAPBITS))) != 0 )
-						AddQue(1, np->m_Left, wp, Flag);
-				}
-				break;
-			case RGE_NEGMAP:
-				if ( Que > 0 )
-					AddQue(2, np, wp, Flag);
-				else if ( IsRegSpChar(ch) )		// top or end of the string, not a character
-					break;
-				else if ( ch < np->m_SChar || ch > np->m_EChar || (np->m_Map[(ch - np->m_SChar) / REG_MAPBITS] & (1 << ((ch - np->m_SChar) % REG_MAPBITS))) == 0 ) {
-					// Both cases have to be outside of the class
-					if ( (Flag & REG_NQFLAG_NOCASE) == 0 || (sch = RevLowerUpeer(ch)) == 0 ||
-							sch < np->m_SChar || sch > np->m_EChar || (np->m_Map[(sch - np->m_SChar) / REG_MAPBITS] & (1 << ((sch - np->m_SChar) % REG_MAPBITS))) == 0 )
-						AddQue(1, np->m_Left, wp, Flag);
-				}
-				break;
-
-			case RGE_RANGECHAR:
-				if ( Que > 0 )
-					AddQue(2, np, wp, Flag);
-				else {
-					for ( ip = np ; ip != NULL ; ip = ip->m_Right ) {
-						if ( ch >= ip->m_SChar && ch <= ip->m_EChar )
-							break;
-					}
-					if ( ip != NULL )
-						AddQue(1, np->m_Left, wp, Flag);
-					else if ( (Flag & REG_NQFLAG_NOCASE) != 0 && (sch = RevLowerUpeer(ch)) != 0 ) {
-						for ( ip = np ; ip != NULL ; ip = ip->m_Right ) {
-							if ( sch >= ip->m_SChar && sch <= ip->m_EChar )
-								break;
-						}
-						if ( ip != NULL )
-							AddQue(1, np->m_Left, wp, Flag);
-					}
-				}
-				break;
-			case RGE_NEGCHAR:
-				if ( Que > 0 )
-					AddQue(2, np, wp, Flag);
-				else if ( IsRegSpChar(ch) )
-					break;
-				else {
-					for ( ip = np ; ip != NULL ; ip = ip->m_Right ) {
-						if ( ch >= ip->m_SChar && ch <= ip->m_EChar )
-							break;
-					}
-					if ( ip == NULL && (Flag & REG_NQFLAG_NOCASE) != 0 && (sch = RevLowerUpeer(ch)) != 0 ) {
-						for ( ip = np ; ip != NULL ; ip = ip->m_Right ) {
-							if ( sch >= ip->m_SChar && sch <= ip->m_EChar )
-								break;
-						}
-					}
-					if ( ip == NULL )
-						AddQue(1, np->m_Left, wp, Flag);
-				}
-				break;
-
-			case RGE_NOCASE:
-				Flag |= REG_NQFLAG_NOCASE;
-				AddQue(Que, np->m_Left, wp, Flag);
-				break;
-			case RGE_CASE:
-				Flag &= ~REG_NQFLAG_NOCASE;
-				AddQue(Que, np->m_Left, wp, Flag);
-				break;
-			}
-		}
-
-		//TRACE("\n");
-	}
-
-	// ノードキューのワークをチェックして再構築
-	qtp = NULL;
-	while ( (qp = m_QueHead[2]) != NULL ) {
-		m_QueHead[2] = qp->m_Next;
-		// ワークの文字数と重なった終了を基準に削除
-		if (qp->m_Work == NULL || qp->m_Work->m_Pos > REG_MAXREP || qp->m_Work->m_DupDone ) {
-			qp->m_Next = m_QueFree;
-			m_QueFree = qp;
-		} else {
-			if ( qp->m_Work == whp && (qp->m_Flag & REG_NQFLAG_GREED) != 0 )
-				whp = NULL;
-			if ( qp->m_Work != NULL )
-				qp->m_Work->m_Die = FALSE;
-			qp->m_Next = qtp;
-			qtp = qp;
-		}
-	}
-	m_QueHead[0] = qtp;
-
-	// ワークキューを再構築
-	wtp = NULL;
-	while ( (wp = m_WorkHead) != NULL ) {
-		m_WorkHead = wp->m_Next;
-		if ( wp->m_Die ) {
-			wp->m_Next = m_WorkFree;
-			m_WorkFree = wp;
-			if ( wp->m_Done[0].m_SPos < wp->m_Done[0].m_EPos && (wop == NULL || wop->m_Seq > wp->m_Seq) )
-				wop = wp;
-		} else {
-			wp->m_Next = wtp;
-			wtp = wp;
-		}
-	}
-	if ( (m_WorkHead = wtp) == NULL )
-		m_WorkSeq = 0;
-
-	if ( res != NULL ) {
-		if ( whp != NULL ) {
-			*res = whp->m_Done;
-			res->m_Idx = whp->m_Idx;
-			res->m_Str = whp->m_Str;
-			res->m_Status = (whp->m_Die ? REG_MATCH : REG_MATCHMORE);
-		} else if ( wop != NULL ) {
-			*res = wop->m_Done;
-			res->m_Idx = wop->m_Idx;
-			res->m_Str = wop->m_Str;
-			res->m_Status = REG_MATCHOVER;
-		} else
-			res->m_Status = (m_WorkHead != NULL ? REG_CONTINUE : REG_NOMATCH);
-	}
-
-	return (whp != NULL || wop != NULL ? TRUE : FALSE);
+	return MatchNext(res);
 }
 
 //////////////////////////////////////////////////////////////////////
 // Backtracking matcher
 //
-// MatchChar() follows all alternatives at once with one set of group
-// positions, which is not enough for (?!...), (?<!...), \1 and for a
-// lookahead in the middle of a pattern. Such a pattern is run here on the
-// characters received so far. An attempt which reached the end of them is
-// repeated with the next character.
+// The alternatives are tried in the order of the pattern, so the leftmost
+// match and the first alternative win, as in Perl or Python. If more
+// characters can change the result, the attempt is repeated with the next
+// character. A state which failed once is not tried again, therefore the
+// time does not grow with the number of ways through the pattern.
 
 #define	REG_TRACK_FAIL		0
 #define	REG_TRACK_MATCH		1
@@ -2020,8 +1531,94 @@ void CRegEx::TrackInit()
 	m_TrackTop = 0;
 	m_TrackLast = (-1);
 	m_bTrackRest = FALSE;
+	m_bTrackEnd = FALSE;
 	m_TrackBackLen = 0;
 	m_TrackUndoLen = 0;
+}
+BOOL CRegEx::TrackAdd(DCHAR ch, int idx)
+{
+	// Variation selectors are not a part of the text
+	if ( ch == 0 || (ch >= 0x180B && ch <= 0x180D) || (ch >= 0xFE00 && ch <= 0xFE0F) || (ch >= 0xE0100 && ch <= 0xE01EF) )
+		return FALSE;
+
+	m_TrackStr += ch;
+	m_TrackIdx.Add(idx);
+	m_bTrackRest = TRUE;
+	return TRUE;
+}
+void CRegEx::TrackSetStr(CStringD &str)
+{
+	int n, len = str.GetLength();
+
+	TrackInit();
+	m_TrackStr.m_Data.SetSize(1, len);
+	m_TrackIdx.SetSize(0, len);
+
+	for ( n = 0 ; n < len ; n++ )
+		TrackAdd(str[n], n);
+
+	m_bTrackEnd = TRUE;
+}
+void CRegEx::TrackSeenClear()
+{
+	m_SeenCount = 0;
+	m_TrackRunSeq = 0;
+
+	if ( ++m_SeenNow == 0 || m_SeenGen.GetSize() == 0 ) {
+		m_SeenKey.SetSize(1024);
+		m_SeenGen.RemoveAll();
+		m_SeenGen.SetSize(1024);
+		m_SeenNow = 1;
+	}
+}
+BOOL CRegEx::TrackSeen(CRegExNode *np, int pos, int run, int Flag)
+{
+	int i, n, max;
+	ULONGLONG key;
+	CArray<ULONGLONG, ULONGLONG> old;
+	CDWordArray gen;
+
+	// What is matched behind a back reference depends on the groups too
+	if ( m_bTrackRef )
+		return FALSE;
+
+#define	REG_SEEN_MIX(v)		{ key = (key ^ (ULONGLONG)(v)) * 0x9E3779B97F4A7C15ULL; key ^= (key >> 32); }
+
+	key = (ULONGLONG)run;
+	REG_SEEN_MIX((ULONG_PTR)np);
+	REG_SEEN_MIX(((ULONGLONG)Flag << 32) | (DWORD)pos);
+	for ( i = 0 ; i < m_Count ; i++ ) {
+		if ( (n = m_TrackVal[REG_TRACK_LOOP(i)]) >= 0 )
+			REG_SEEN_MIX(((ULONGLONG)i << 32) | ((DWORD)m_TrackVal[REG_TRACK_COUNT(i)] << 1) | (n == pos ? 1 : 0));
+	}
+
+	max = (int)m_SeenKey.GetSize();
+	if ( m_SeenCount >= max / 2 ) {
+		old.Copy(m_SeenKey);
+		gen.Copy(m_SeenGen);
+		m_SeenKey.SetSize(max * 2);
+		m_SeenGen.RemoveAll();
+		m_SeenGen.SetSize(max * 2);
+		for ( i = 0 ; i < max ; i++ ) {
+			if ( gen[i] != m_SeenNow )
+				continue;
+			for ( n = (int)(old[i] & (max * 2 - 1)) ; m_SeenGen[n] == m_SeenNow ; )
+				n = (n + 1) & (max * 2 - 1);
+			m_SeenKey[n] = old[i];
+			m_SeenGen[n] = m_SeenNow;
+		}
+		max *= 2;
+	}
+
+	for ( n = (int)(key & (max - 1)) ; m_SeenGen[n] == m_SeenNow ; n = (n + 1) & (max - 1) ) {
+		if ( m_SeenKey[n] == key )
+			return TRUE;
+	}
+
+	m_SeenKey[n] = key;
+	m_SeenGen[n] = m_SeenNow;
+	m_SeenCount++;
+	return FALSE;
 }
 void CRegEx::TrackSet(int idx, int value)
 {
@@ -2105,13 +1702,14 @@ int CRegEx::TrackRun(CRegExNode *top, CRegExNode *ep, int &pos, int target, int 
 	int i, n, rc, min, max, len, limit;
 	int BackBase = m_TrackBackLen;
 	int UndoBase = m_TrackUndoLen;
+	int run = (m_TrackStep == 0 ? 0 : ++m_TrackRunSeq);
 	BOOL hit, fail, save;
 	DCHAR ch;
 	CRegExNode *np = top;
 
 	// Runs from top to ep. The end has to be target (if >= 0) and must not be reject.
 	for ( ; ; ) {
-		if ( ++m_TrackStep > REG_TRACK_MAXSTEP )
+		if ( ++m_TrackStep > m_TrackMaxStep )
 			return REG_TRACK_ABORT;
 
 		fail = FALSE;
@@ -2165,7 +1763,7 @@ int CRegEx::TrackRun(CRegExNode *top, CRegExNode *ep, int &pos, int target, int 
 				}
 				if ( np->m_Right->m_EChar == REG_BLOCK_NEGRIGHT ) {
 					// Not decided before the following characters are known
-					if ( rc == REG_TRACK_FAIL && hit )
+					if ( rc == REG_TRACK_FAIL && hit && !m_bTrackEnd )
 						return REG_TRACK_ABORT;
 					m_bTrackHitEnd = save;
 					fail = (rc == REG_TRACK_MATCH ? TRUE : FALSE);
@@ -2225,6 +1823,11 @@ int CRegEx::TrackRun(CRegExNode *top, CRegExNode *ep, int &pos, int target, int 
 				break;
 			}
 
+			if ( TrackSeen(np, pos, run, Flag) ) {
+				fail = TRUE;
+				break;
+			}
+
 			TrackSet(REG_TRACK_COUNT(np->m_SChar), 0);
 			TrackSet(REG_TRACK_LOOP(np->m_SChar), pos);
 
@@ -2241,10 +1844,18 @@ int CRegEx::TrackRun(CRegExNode *top, CRegExNode *ep, int &pos, int target, int 
 			break;
 
 		case RGE_LOOPEND:
+			if ( TrackSeen(np, pos, run, Flag) ) {
+				fail = TRUE;
+				break;
+			}
 			i = m_TrackVal[REG_TRACK_COUNT(np->m_SChar)] + 1;
 			n = m_TrackVal[REG_TRACK_LOOP(np->m_SChar)];
 			min = np->m_EChar >> 16;
 			max = np->m_EChar & 0xFFFF;
+
+			// Without an upper limit only the lower one counts
+			if ( max >= REG_MAXREP && min < max && i > min )
+				i = min;
 
 			TrackSet(REG_TRACK_COUNT(np->m_SChar), i);
 			TrackSet(REG_TRACK_LOOP(np->m_SChar), pos);
@@ -2262,8 +1873,18 @@ int CRegEx::TrackRun(CRegExNode *top, CRegExNode *ep, int &pos, int target, int 
 			}
 			break;
 
+		case RGE_LOOPEXIT:
+			TrackSet(REG_TRACK_COUNT(np->m_SChar), (-1));
+			TrackSet(REG_TRACK_LOOP(np->m_SChar), (-1));
+			np = np->m_Left;
+			break;
+
 		case RGE_BRANCHES:
 			if ( np->m_Right != NULL ) {
+				if ( TrackSeen(np, pos, run, Flag) ) {
+					fail = TRUE;
+					break;
+				}
 				TrackPush(np->m_Left, pos, Flag);
 				np = np->m_Right;
 			} else
@@ -2358,59 +1979,105 @@ int CRegEx::TrackRun(CRegExNode *top, CRegExNode *ep, int &pos, int target, int 
 		}
 	}
 }
+int CRegEx::TrackTry(int top, int &pos)
+{
+	int i;
+
+	m_TrackVal.SetSize(m_Arg * 4 + m_Count * 2);
+	for ( i = 0 ; i < (int)m_TrackVal.GetSize() ; i++ )
+		m_TrackVal[i] = (-1);
+
+	m_TrackBackLen = m_TrackUndoLen = 0;
+	m_TrackLimit = m_TrackStr.GetLength();
+	m_bTrackHitEnd = FALSE;
+	m_TrackStep = 0;
+
+	pos = top;
+	return TrackRun(m_NodeHead->m_Left, m_NodeHead->m_Right, pos, (-1), top, 0);
+}
 BOOL CRegEx::MatchNext(CRegExRes *res)
 {
-	int i, n, rc, pos, len, base, status;
+	int i, n, rc, pos, len, top, base, last, status;
+	int step, abort = 0;
 	CRegExArg arg;
 
 	// Next match in the characters which are left after the last one
-	if ( !m_bTrack || !m_bTrackRest )
+	if ( m_NodeHead == NULL || !m_bTrackRest )
 		return FALSE;
 
 	m_bTrackRest = FALSE;
-	m_TrackStep = 0;
 	status = REG_NOMATCH;
 	len = m_TrackStr.GetLength();
+	top = pos = 0;
+
+	m_TrackMaxStep = REG_TRACK_MAXSTEP;
+	if ( !m_bTrackRef )
+		m_TrackMaxStep = (len < (REG_TRACK_LIMSTEP / 64) ? max(len * 64, REG_TRACK_MAXSTEP) : REG_TRACK_LIMSTEP);
+
+	TrackSeenClear();
 
 	for ( ; m_TrackTop < len ; m_TrackTop++, m_TrackLast = (-1) ) {
-		m_TrackVal.SetSize(m_Arg * 4 + m_Count * 2);
-		for ( i = 0 ; i < (int)m_TrackVal.GetSize() ; i++ )
-			m_TrackVal[i] = (-1);
+		// The states of the attempts before this one all failed and are not tried again
+		top = m_TrackTop;
+		rc = TrackTry(top, pos);
 
-		m_TrackBackLen = m_TrackUndoLen = 0;
-		m_TrackLimit = len;
-		m_bTrackHitEnd = FALSE;
-
-		pos = m_TrackTop;
-		rc = TrackRun(m_NodeHead->m_Left, m_NodeHead->m_Right, pos, (-1), m_TrackTop, 0);
-
-		if ( m_TrackStep > REG_TRACK_MAXSTEP ) {	// give up the characters up to here
-			m_TrackTop = len;
+		if ( m_TrackStep > m_TrackMaxStep ) {
+			if ( m_bTrackEnd && ++abort < REG_TRACK_MAXABORT ) {
+				TrackSeenClear();
+				continue;
+			}
+			m_TrackTop = len;						// give up the characters up to here
 			break;
 		}
 
-		if ( m_bTrackHitEnd && (len - m_TrackTop) <= REG_MAXREP ) {
-			if ( rc != REG_TRACK_MATCH || pos == m_TrackLast ) {
-				status = REG_CONTINUE;
-				break;
+		if ( !m_bTrackEnd && m_bTrackHitEnd && (len - top) <= REG_MAXREP ) {
+			status = REG_CONTINUE;
+
+			if ( rc == REG_TRACK_MATCH ) {
+				if ( pos != m_TrackLast )
+					status = REG_MATCHMORE;
+
+			} else {
+				// Not decided yet, but a match behind it has to be reported now,
+				// the caller may wait for it (a prompt)
+				for ( top++, step = 0 ; top < len && step < REG_TRACK_MAXMORE ; top++ ) {
+					if ( rc == REG_TRACK_ABORT )
+						TrackSeenClear();
+					rc = TrackTry(top, pos);
+					step += m_TrackStep;
+					if ( rc == REG_TRACK_MATCH && pos > m_TrackLast ) {
+						status = REG_MATCHMORE;
+						break;
+					}
+				}
 			}
-			m_TrackLast = pos;
-			status = REG_MATCHMORE;
+
+			if ( status == REG_MATCHMORE )
+				m_TrackLast = pos;
+			else
+				break;
+
 		} else if ( rc == REG_TRACK_MATCH )
 			status = (pos < len ? REG_MATCHOVER : REG_MATCH);
 		else
 			continue;
 
 		if ( res != NULL ) {
-			m_TrackVal[REG_TRACK_SPOS(0)] = m_TrackTop;
+			m_TrackVal[REG_TRACK_SPOS(0)] = top;
 			m_TrackVal[REG_TRACK_EPOS(0)] = pos;
 
-			base = m_TrackTop;
+			base = top;
+			last = pos;
 			for ( i = 1 ; i < m_Arg ; i++ ) {
-				n = m_TrackVal[REG_TRACK_SPOS(i)];
-				if ( n >= 0 && n < base )
+				if ( (n = m_TrackVal[REG_TRACK_SPOS(i)]) < 0 )
+					continue;
+				if ( n < base )
 					base = n;
+				if ( m_TrackVal[REG_TRACK_EPOS(i)] > last )
+					last = m_TrackVal[REG_TRACK_EPOS(i)];
 			}
+			if ( last < len )						// the index behind the match is used too
+				last++;
 
 			res->m_Data.RemoveAll();
 			for ( i = 0 ; i < m_Arg ; i++ ) {
@@ -2423,9 +2090,9 @@ BOOL CRegEx::MatchNext(CRegExRes *res)
 				res->m_Data.Add(arg);
 			}
 
-			res->m_Str = m_TrackStr.Mid(base);
+			res->m_Str = m_TrackStr.Mid(base, last - base);
 			res->m_Idx.RemoveAll();
-			for ( i = base ; i < len ; i++ )
+			for ( i = base ; i < last ; i++ )
 				res->m_Idx.Add(m_TrackIdx[i]);
 		}
 

@@ -74,7 +74,6 @@ public:
 #define	REG_MATCHOVER	4
 
 #define	REG_MAXREP		1024
-#define	REG_MAXWORK		256
 
 #define	REG_TABMEM_SIZE	32
 
@@ -85,7 +84,7 @@ public:
 
 enum RegCmdType {
 	RGE_GROUPSTART, RGE_GROUPEND,
-	RGE_LOOPSTART, RGE_LOOPEND,	RGE_LOOPSHORT,
+	RGE_LOOPSTART, RGE_LOOPEND,	RGE_LOOPSHORT, RGE_LOOPEXIT,
 	RGE_GREEDSTART, RGE_GREEDEND,
 	RGE_BRANCHES,
 	RGE_LINETOP, RGE_NEGTOP, RGE_LINEBTM, RGE_NEGBTM,
@@ -103,12 +102,11 @@ enum RegCmdType {
 #define	REG_BLOCK_NEGRIGHT	4
 #define	REG_BLOCK_NEGLEFT	5
 
-#define	REG_LOOP_MAXSAME	4			// repetitions of one loop at the same character
+#define	REG_TRACK_MAXSTEP	200000		// backtracking steps for one attempt
+#define	REG_TRACK_LIMSTEP	4000000		// and at most for a long string
+#define	REG_TRACK_MAXMORE	50000		// steps for the matches behind an undecided one
+#define	REG_TRACK_MAXABORT	10			// attempts with too many steps in one string
 
-#define	REG_TRACK_MAXSTEP	200000		// backtracking steps for one character
-
-#define	REG_NQFLAG_GREED	001
-#define	REG_NQFLAG_LOOP		002
 #define	REG_NQFLAG_NOCASE	004
 
 class CRegExIdx : public CDWordArray
@@ -135,20 +133,6 @@ public:
 	~CRegExNode(void);
 };
 
-class CRegExQue : public CObject
-{
-public:
-	class CRegExQue	*m_Next;
-	class CRegExQue	*m_List;
-
-	class CRegExNode	*m_Node;
-	class CRegExWork	*m_Work;
-	int					m_Flag;
-
-	CRegExQue(void);
-	~CRegExQue(void);
-};
-
 class CRegExArg : public CObject
 {
 public:
@@ -156,10 +140,6 @@ public:
 	int			m_EPos;
 	CStringD	m_Str;
 	BOOL		m_Del;
-	BOOL		m_Done;
-	CList<int, int>	m_FrArg;
-	CList<int, int>	m_BkArg;
-	int			m_Flag;
 
 	const CRegExArg & operator = (CRegExArg &data);
 	CRegExArg(void);
@@ -181,29 +161,6 @@ public:
 	const CRegExRes & operator = (CRegExRes &data);
 
 	CRegExRes() { m_Status = 0; };
-};
-
-class CRegExWork : public CObject
-{
-public:
-	class CRegExWork	*m_Next;
-	class CRegExWork	*m_List;
-
-	CRegExRes			m_Work;
-	CRegExRes			m_Done;
-	CDWordArray			m_Counter;
-	CDWordArray			m_LoopPos;		// position of the last repetition
-	CDWordArray			m_LoopSame;		// and how often it was repeated there
-	CStringD			m_Str;
-	int					m_Pos;
-	int					m_Seq;
-	BOOL				m_Die;
-	CRegExIdx			m_Idx;
-	BOOL				m_DupDone;
-	int					m_Loop;
-
-	CRegExWork(void);
-	~CRegExWork(void);
 };
 
 #define	REG_FLAG_MODEMASK	0003
@@ -236,18 +193,8 @@ public:
 	CRegExNode *m_NodeFree;
 	CRegExNode *m_NodeHead;
 
-	CRegExQue	*m_QueTop;
-	CRegExQue	*m_QueFree;
-	CRegExQue	*m_QueHead[3];
-
-	CRegExWork	*m_WorkTop;
-	CRegExWork	*m_WorkFree;
-	CRegExWork	*m_WorkHead;
-
 	int			m_Arg;
 	int			m_Count;
-	int			m_WorkSeq;
-	int			m_WorkCount;
 	CList<int, int>	m_ArgStack;
 
 	typedef struct _CompStrBuf {
@@ -261,22 +208,29 @@ public:
 	CString		m_ErrMsg;
 	int			m_CompleFlag;
 
-	// backtracking matcher, used if the pattern needs it
-	BOOL		m_bTrack;
+	// backtracking matcher
+	BOOL		m_bTrackRef;		// the pattern has a back reference
 	CDWordArray	m_CapArg;			// capture group number - 1 -> m_Arg index
 	CStringD	m_TrackStr;
 	CRegExIdx	m_TrackIdx;
 	int			m_TrackTop;			// start of the current attempt
 	int			m_TrackLast;		// end of the last reported REG_MATCHMORE
 	BOOL		m_bTrackRest;		// characters left after a finished match
+	BOOL		m_bTrackEnd;		// the whole string is there, no more characters
 	int			m_TrackLimit;
 	int			m_TrackStep;
+	int			m_TrackMaxStep;
+	int			m_TrackRunSeq;
 	BOOL		m_bTrackHitEnd;		// more characters can change the result
 	CArray<int, int>	m_TrackVal;
 	CArray<REGTRACKBACK, REGTRACKBACK &>	m_TrackBack;
 	int			m_TrackBackLen;
 	CArray<REGTRACKUNDO, REGTRACKUNDO &>	m_TrackUndo;
 	int			m_TrackUndoLen;
+	CArray<ULONGLONG, ULONGLONG>	m_SeenKey;	// states which were already tried
+	CDWordArray	m_SeenGen;
+	DWORD		m_SeenNow;
+	int			m_SeenCount;
 
 	CRegEx();
 	CRegEx(int CompleFlag);
@@ -301,9 +255,6 @@ public:
 	BOOL Compile(LPCTSTR str);
 	BOOL IsSimple();
 
-	void AddQue(int sw, CRegExNode *np, CRegExWork *wp, int Flag);
-	CRegExQue *HeadQue(int sw);
-
 	BOOL MatchStr(LPCTSTR str, CRegExRes *res);
 	void ConvertRes(LPCWSTR pat, CStringW &buf, CRegExRes *res);
 	BOOL ConvertStr(LPCTSTR str, LPCTSTR pat, CString &buf);
@@ -315,6 +266,11 @@ public:
 	BOOL MatchNext(CRegExRes *res);
 
 	void TrackInit();
+	BOOL TrackAdd(DCHAR ch, int idx);
+	void TrackSetStr(CStringD &str);
+	void TrackSeenClear();
+	BOOL TrackSeen(CRegExNode *np, int pos, int run, int Flag);
+	int TrackTry(int top, int &pos);
 	void TrackSet(int idx, int value);
 	void TrackPush(CRegExNode *np, int pos, int Flag);
 	void TrackUndoTo(int len);
