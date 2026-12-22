@@ -47,6 +47,7 @@ public:
 
 public:
 	void DoInit();
+	void SetKanjiCode(int code);
 	void SetEnableWind();
 
 // オーバーライド
