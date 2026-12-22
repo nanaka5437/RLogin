@@ -1045,15 +1045,18 @@ int CZModem::ZDownFile()
 	long fileMtime = 0;
 	int fileMode = 0666;
 	FILE *fp = NULL;
-	BOOL haveData = FALSE;
+	BOOL haveData = TRUE;
+	BOOL reqPos = FALSE;		// ZRPOS is not answered yet
+	LONGLONG errPos = (-1);
+	int errCount = 0;
+	int skipCount = 0;
 	long crc;
 	int Rxcount;
 
-	if ( ZReceiveData(buf, ZBUFSIZE, Rxcount) != GOTCRCW ) {
-		ZSetLongHeader(0L);
-		ZSendHexHeader(4, ZSKIP, Txhdr);
-		return FALSE;
-	}
+	if ( (c = ZReceiveData(buf, ZBUFSIZE, Rxcount)) == ZCAN )
+		return ZCAN;
+	else if ( c != GOTCRCW )
+		return FALSE;			// ZRINIT requests the file header again
 
 	buf[Rxcount] = buf[Rxcount + 1] = '\0';		// buf[ZBUFSIZE + 4]
 
@@ -1077,10 +1080,20 @@ int CZModem::ZDownFile()
 		ZSetLongHeader(Txpos);
 		ZSendHexHeader(4, ZCRC, Txhdr);
 
-		c = ZReceiveHeader(Rxhdr, 0);
+		while ( (c = ZReceiveHeader(Rxhdr, 0)) == ZFILE || c == ZRQINIT ) {
+			if ( AbortCheck() )
+				break;
+			if ( c == ZFILE )	// repeated while the file dialog was open
+				ZReceiveData(buf, ZBUFSIZE, Rxcount);
+		}
 
 		if ( AbortCheck() )		// keep the existing file
 			goto ERRRET;
+
+		if ( c == ZCAN ) {
+			fclose(fp);
+			return ZCAN;
+		}
 
 		if ( c != ZCRC || (DWORD)crc != (DWORD)Rxpos ) {
 			fclose(fp);
@@ -1105,6 +1118,7 @@ int CZModem::ZDownFile()
 	for ( ; ; ) {
 		ZSetLongHeader(Txpos);
 		ZSendHexHeader(4, ZRPOS, Txhdr);
+		reqPos = TRUE;
 
 	READHDR:
 		if ( AbortCheck() )
@@ -1116,11 +1130,16 @@ int CZModem::ZDownFile()
 		case ZDATA:
 			UpDownStat(Txpos);
 			if ( (Txpos & 0xFFFFFFFFL) != ZGetLongHeader(Rxhdr) ) {
-				ZReceiveData(buf, ZBUFSIZE, Rxcount);
+				if ( ZReceiveData(buf, ZBUFSIZE, Rxcount) == ZCAN )
+					goto CANCELRET;
+				if ( reqPos )
+					goto READHDR;
 				break;
 			}
-			for ( n = 0 ; (c = ZReceiveData(buf, ZBUFSIZE, Rxcount)) >= 0 ; n++ ) {
+			reqPos = FALSE;
+			for ( n = 0 ; (c = ZReceiveData(buf, ZBUFSIZE, Rxcount)) >= GOTOR ; n++ ) {
 				haveData = TRUE;
+				skipCount = 0;
 				Txpos += Rxcount;
 				if ( fwrite(buf, 1, Rxcount, fp) != (UINT)Rxcount )
 					goto ERRRET;
@@ -1135,12 +1154,39 @@ int CZModem::ZDownFile()
 					n = 0;
 				}
 			}
+			if ( c >= GOTOR )
+				goto READHDR;
+			else if ( c == ZCAN )
+				goto CANCELRET;
+
+			// damaged data, request this position again
+			if ( errPos != Txpos ) {
+				errPos = Txpos;
+				errCount = 0;
+			}
+			if ( ++errCount > 10 )
+				goto ERRRET;
+			break;
+
+		case ZFILE:				// repeated while the file dialog was open
+			if ( ZReceiveData(buf, ZBUFSIZE, Rxcount) == ZCAN )
+				goto CANCELRET;
 			goto READHDR;
+
+		case ZRQINIT:
+		case ZCRC:
+			goto READHDR;
+
+		case ZCAN:
+			goto CANCELRET;
 
 		case ZEOF:
 			UpDownStat(Txpos);
-			if ( (Txpos & 0xFFFFFFFFL) != ZGetLongHeader(Rxhdr) )
+			if ( (Txpos & 0xFFFFFFFFL) != ZGetLongHeader(Rxhdr) ) {
+				if ( reqPos )		// sent before the position was requested
+					goto READHDR;
 				break;
+			}
 			if ( fileSize != 0 && fileSize != Txpos ) {
 				ZDispError("File Size Error");
 				goto ERRRET;
@@ -1162,9 +1208,17 @@ int CZModem::ZDownFile()
 			break;
 
 		default:
+			// rest of the damaged data (max. 8MByte)
+			if ( (c < 0 || c >= GOTOR) && ++skipCount < 1024 )
+				goto READHDR;
 			goto ERRRET;
 		}
 	}
+
+CANCELRET:
+	fclose(fp);
+	UpDownClose();
+	return ZCAN;
 
 ERRRET:
 	ZSetLongHeader(0);
@@ -1290,11 +1344,16 @@ int CZModem::ZUpDown(int mode)
 			Usevhdrs = (Rxhdr[ZF3] & ZCANVHDR) ? 1 : 0;
 
 			finMode = 0;
-			if ( ZDownFile() )
+			if ( (c = ZDownFile()) == ZCAN )
+				goto ENDRET;
+			else if ( c )
 				goto CANRET;
 			else
 				goto SENDRINIT;
 			break;
+
+		case ZEOF:			// the last ZRINIT was lost
+			goto SENDRINIT;
 
 		case ZCHALLENGE:
 			ZSendHexHeader(4, ZACK, Rxhdr);
