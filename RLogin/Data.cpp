@@ -7167,11 +7167,11 @@ void CKeyNode::SetCode(LPCTSTR name)
 		if ( isdigit(name[1]) )
 			m_Code += ((name[1] - _T('0')) * 16);
 		else
-			m_Code += ((toupper(name[1])- _T('A')) * 16);
+			m_Code += ((toupper(name[1])- _T('A') + 10) * 16);
 		if ( isdigit(name[2]) )
 			m_Code += (name[2] - _T('0'));
 		else
-			m_Code += (toupper(name[2])- _T('A'));
+			m_Code += (toupper(name[2])- _T('A') + 10);
 	} else
 		m_Code = _tstoi(name);
 }
@@ -7189,7 +7189,7 @@ void CKeyNode::SetKeyMap(LPCTSTR str, int type, char map[256])
 			m_Code = (-1); SetCode(list[n].Left(i)); fCode = m_Code;
 			m_Code = (-1); SetCode(list[n].Mid(i + 1)); eCode = m_Code;
 			if ( fCode >= 0 ) {
-				while ( fCode <= eCode )
+				while ( fCode <= eCode && fCode < 256 )
 					map[fCode++] = type;
 			}
 		} else {
