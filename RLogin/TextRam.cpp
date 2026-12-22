@@ -6771,7 +6771,7 @@ void CTextRam::DrawChar(CDC *pDC, CRect &rect, COLORREF fc, COLORREF bc, BOOL bE
 		y = box.top  - prop.pView->m_CharHeight * pFontNode->m_OffsetH / 100 - (prop.zoom == 3 ? prop.pView->m_CharHeight : 0);
 
 		sz = pDC->GetTextExtent(prop.pText, prop.tlen);
-		if ( prop.csz == 2 && (box.Width() * 50 / sz.cx) == 25 ) {	// 50-51%
+		if ( prop.csz == 2 && sz.cx > 0 && (box.Width() * 50 / sz.cx) == 25 ) {	// 50-51%
 			// 全角のサイズ指定を半角で行う場合の救済処置
 			pFontCache = pFontNode->GetFont(width * box.Width() / sz.cx, height, style, prop.font, this);
 			pDC->SelectObject(pFontCache->m_pFont);
