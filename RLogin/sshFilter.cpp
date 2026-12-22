@@ -62,6 +62,8 @@ void CFifoStdio::OnCommand(int cmd, int param, int msg, int len, void *buf, CEve
 //////////////////////////////////////////////////////////////////////
 // CFifoSftp
 
+static CCriticalSection SftpLinkSema;		// CFifoSftp::m_pSFtp, ssh thread and window thread
+
 CFifoSftp::CFifoSftp(class CRLoginDoc *pDoc, class CExtSocket *pSock, class CSFtp *pSFtp) : CFifoBase(pDoc, pSock)
 {
 	m_pSFtp = pSFtp;
@@ -69,20 +71,34 @@ CFifoSftp::CFifoSftp(class CRLoginDoc *pDoc, class CExtSocket *pSock, class CSFt
 }
 CFifoSftp::~CFifoSftp()
 {
-	if ( m_pSFtp->m_hWnd != NULL )
-		m_pSFtp->PostMessage(WM_RECIVEBUFFER, (WPARAM)FD_CLOSE);
+	SftpLinkSema.Lock();
+	if ( m_pSFtp != NULL ) {
+		m_pSFtp->m_pFifoSftp = NULL;
+		if ( m_pSFtp->m_hWnd != NULL )
+			m_pSFtp->PostMessage(WM_RECIVEBUFFER, (WPARAM)FD_CLOSE);
+	}
+	SftpLinkSema.Unlock();
+}
+void CFifoSftp::Detach()
+{
+	// The window is deleted before the channel is closed
+	SftpLinkSema.Lock();
+	m_pSFtp = NULL;
+	SftpLinkSema.Unlock();
 }
 void CFifoSftp::FifoEvents(int nFd, CFifoBuffer *pFifo, DWORD fdEvent, void *pParam)
 {
 	switch(fdEvent) {
 	case FD_READ:	// Fifo.PutBuffer
-		if ( !m_pSFtp->m_bPostMsg && m_pSFtp->m_pFifoSftp != NULL ) {
+		SftpLinkSema.Lock();
+		if ( m_pSFtp != NULL && !m_pSFtp->m_bPostMsg && m_pSFtp->m_pFifoSftp != NULL ) {
 			m_pSFtp->m_bPostMsg = TRUE;
 			if ( !m_pSFtp->m_bBuzy )
 				m_pSFtp->PostMessage(WM_RECIVEBUFFER, (WPARAM)FD_READ);
 			else
 				theApp.IdlePostMessage(m_pSFtp->GetSafeHwnd(), WM_RECIVEBUFFER, (WPARAM)FD_READ);
 		}
+		SftpLinkSema.Unlock();
 		break;
 
 	case FD_WRITE:	// Fifo.GetBuffer
@@ -95,10 +111,11 @@ void CFifoSftp::FifoEvents(int nFd, CFifoBuffer *pFifo, DWORD fdEvent, void *pPa
 		break;
 
 	case FD_CONNECT:
-		m_pSFtp->PostMessage(WM_RECIVEBUFFER, (WPARAM)FD_CONNECT);
-		break;
-
-	case FD_CLOSE:
+	case FD_CLOSE:		// closed by the server, the window has to answer with Close()
+		SftpLinkSema.Lock();
+		if ( m_pSFtp != NULL )
+			m_pSFtp->PostMessage(WM_RECIVEBUFFER, (WPARAM)fdEvent, (LPARAM)TRUE);
+		SftpLinkSema.Unlock();
 		break;
 	}
 }

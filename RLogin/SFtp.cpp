@@ -941,6 +941,7 @@ CSFtp::CSFtp(CWnd* pParent /*=NULL*/) : CDialogExt(CSFtp::IDD, pParent)
 	m_bPostMsg = FALSE;
 	m_bBuzy = FALSE;
 	m_bTheadExec = FALSE;
+	m_bServerClose = FALSE;
 
 	m_LocalSortItem  = 0;
 	m_RemoteSortItem = 0;
@@ -1030,6 +1031,7 @@ void CSFtp::Close()
 	KillTimer(SFTP_TIMERID);
 
 	if ( m_pFifoSftp != NULL ) {
+		((CFifoSftp *)m_pFifoSftp)->Detach();
 		m_pFifoSftp->SendFdEvents(FIFO_STDOUT, FD_CLOSE, NULL);
 		m_pFifoSftp = NULL;
 	}
@@ -3511,7 +3513,8 @@ void CSFtp::OnCancel()
 	}
 
 	Close();
-	CDialogExt::OnCancel();
+	CDialogExt::OnCancel();		// only hides a modeless dialog
+	PostMessage(WM_RECIVEBUFFER, (WPARAM)FD_CLOSE);
 }
 
 void CSFtp::OnOK()
@@ -4606,6 +4609,10 @@ void CSFtp::OnTimer(UINT_PTR nIDEvent)
 {
 	switch(nIDEvent) {
 	case SFTP_TIMERID:
+		if ( m_bServerClose ) {
+			PostMessage(WM_RECIVEBUFFER, (WPARAM)FD_CLOSE, (LPARAM)TRUE);
+			break;
+		}
 		if ( m_UpdateCheckMode ) {	// Local
 			struct _stati64 st;
 			if ( !_tstati64(m_LocalCurDir, &st) && m_LocalCurTime < st.st_mtime && !m_DoExec )
@@ -4627,6 +4634,16 @@ LRESULT CSFtp::OnReceiveBuffer(WPARAM wParam, LPARAM lParam)
 		if ( (int)wParam == FD_CONNECT ) {
 			OnConnect();
 
+		} else if ( (int)wParam == FD_CLOSE && lParam != 0 ) {
+			if ( m_pFifoSftp == NULL )
+				return TRUE;
+			m_bServerClose = TRUE;
+			if ( !IsWindowEnabled() || m_bTheadExec )		// a dialog of this window is open, OnTimer tries again
+				return TRUE;
+			DestroyWindow();		// this is deleted
+			::AfxMessageBox(_T("SFTP session closed by the server"), MB_ICONWARNING);
+			return TRUE;
+
 		} else if ( (int)wParam == FD_CLOSE ) {
 			m_pFifoSftp = NULL;
 			DestroyWindow();
@@ -4642,7 +4659,7 @@ LRESULT CSFtp::OnReceiveBuffer(WPARAM wParam, LPARAM lParam)
 			m_bPostMsg = FALSE;
 
 			for ( ; ; ) {
-				if ( m_pFifoSftp->Peek(FIFO_STDIN, tmp, 4) < 4 )
+				if ( m_pFifoSftp == NULL || m_pFifoSftp->Peek(FIFO_STDIN, tmp, 4) < 4 )
 					break;
 
 				n = m_RecvBuf.PTR32BIT(tmp) + 4;
