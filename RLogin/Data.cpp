@@ -2706,7 +2706,7 @@ void CBuffer::PutVarInt(ULONGLONG data)
 		bytes = 1;
 	} else if ( data <= 0x3FFF ) {
 		bytes = 2;
-		data |= 0x40000000;
+		data |= 0x4000;
 	} else if ( data <= 0x3FFFFFFF ) {
 		bytes = 4;
 		data |= 0x80000000;

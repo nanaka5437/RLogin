@@ -923,6 +923,7 @@ BOOL CHttp3Ctx::GetQPackFrame(class CBuffer *bp, int &type, CBuffer *pData)
 {
 	int lenght;
 	int saveOfs = bp->m_Ofs;
+	int saveLen = bp->m_Len;
 
 	if ( (type = (int)bp->GetVarInt()) < 0 )
 		return FALSE;
@@ -948,13 +949,14 @@ BOOL CHttp3Ctx::GetQPackFrame(class CBuffer *bp, int &type, CBuffer *pData)
 
 CONTINUE:
 	bp->m_Ofs = saveOfs;
+	bp->m_Len = saveLen;
 	return FALSE;
 }
 void CHttp3Ctx::SendQPackFrame(int type, BYTE *pBuf, int len)
 {
 	CBuffer tmp;
 
-	tmp.PutVarInt(0x01);
+	tmp.PutVarInt(type);
 	tmp.PutVarInt(len);
 	tmp.Apend(pBuf, len);
 
