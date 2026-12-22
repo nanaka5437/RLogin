@@ -2553,6 +2553,10 @@ int CIdKey::HostVerify(LPCTSTR host, UINT port, class Cssh *pSsh)
 		i = (int)_tcslen(host);
 		for ( n = 0 ; n < oldEntry.GetSize() ; n++ ) {
 			if ( _tcsncmp(host, oldEntry[n], i) == 0 && oldEntry[n][i] == _T('-') ) {
+				CIdKey oldKey;
+				int oldType, oldNid;
+				if ( !oldKey.GetTypeFromName(oldEntry[n].Mid(i + 1), oldType, oldNid) || (oldType & IDKEY_TYPE_MASK) == IDKEY_UNKNOWN )
+					continue;		// "host-name:port" is another host
 				known = pApp->GetProfileString(_T("KnownHosts"), oldEntry[n], _T(""));
 				if ( !known.IsEmpty() )
 					entry.Add(known);
