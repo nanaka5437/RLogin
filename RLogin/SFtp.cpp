@@ -457,6 +457,9 @@ CCmdQue::CCmdQue()
 	m_Len = m_Max = 0;
 	m_hFile = INVALID_HANDLE_VALUE;
 	m_pOwner = NULL;
+	m_ChildCount = 0;
+	m_bChild = FALSE;
+	m_bDone = FALSE;
 	m_EndCmd = 0;
 	m_bThrad = FALSE;
 	m_pSFtp = NULL;
@@ -734,7 +737,7 @@ void CFileOverLap::DoneNextQue(CCmdQue *pCmdQue, BOOL bResult)
 			pCmdQue->m_pSFtp->SendCommand(pCmdQue, &CSFtp::RemoteCloseWriteRes, SENDCMD_NOWAIT);
 		} else {
 			pCmdQue->m_pOwner->m_Max--;
-			delete pCmdQue;
+			pCmdQue->m_pSFtp->DeleteCmdQue(pCmdQue);
 		}
 	}
 
@@ -1020,6 +1023,36 @@ void CSFtp::SendBuffer(CBuffer *bp)
 	bp->SET32BIT(bp->GetPtr(), bp->GetSize() - 4);
 	Send(bp->GetPtr(), bp->GetSize());
 }
+void CSFtp::AddChildQue(CCmdQue *pOwner, CCmdQue *pChild)
+{
+	m_CmdQueSema.Lock();
+	pChild->m_pOwner = pOwner;
+	pChild->m_bChild = TRUE;
+	pOwner->m_ChildCount++;
+	m_CmdQueSema.Unlock();
+}
+void CSFtp::DeleteCmdQue(CCmdQue *pQue)
+{
+	// Called from the window thread and the CFileOverLap thread
+	CCmdQue *pOwner = NULL;
+
+	m_CmdQueSema.Lock();
+
+	if ( pQue->m_bChild && --(pQue->m_pOwner->m_ChildCount) <= 0 && pQue->m_pOwner->m_bDone )
+		pOwner = pQue->m_pOwner;
+
+	if ( pQue->m_ChildCount > 0 ) {
+		pQue->m_bDone = TRUE;
+		pQue = NULL;
+	}
+
+	m_CmdQueSema.Unlock();
+
+	if ( pQue != NULL )
+		delete pQue;
+	if ( pOwner != NULL )
+		delete pOwner;
+}
 int CSFtp::ReceiveBuffer(CBuffer *bp)
 {
 	CCmdQue *pQue;
@@ -1049,7 +1082,7 @@ int CSFtp::ReceiveBuffer(CBuffer *bp)
 				m_CmdQue.RemoveAt(pos);
 				m_CmdQueSema.Unlock();
 				if ( (this->*(pQue->m_Func))(type, bp, pQue) )
-					delete pQue;
+					DeleteCmdQue(pQue);
 				goto ENDOF;
 			}
 			m_CmdQue.GetNext(pos);
@@ -1764,6 +1797,7 @@ int CSFtp::RemoteCloseReadRes(int type, CBuffer *bp, class CCmdQue *pQue)
 
 	if ( pQue->m_hFile != INVALID_HANDLE_VALUE ) {
 		CloseHandle(pQue->m_hFile);
+		pQue->m_hFile = INVALID_HANDLE_VALUE;
 		if ( !m_DoAbort )
 			pQue->m_FileNode[0].SetFileStat(pQue->m_CopyPath);
 	}
@@ -1852,7 +1886,7 @@ int CSFtp::RemoteDataReadRes(int type, CBuffer *bp, class CCmdQue *pQue)
 
 	if ( n < SSH2_FX_TRANSMINMSEC && pOwner->m_Max < SSH2_FX_MAXQUESIZE && (pOwner->m_NextOfs + SSH2_FX_TRANSBUFLEN) < pOwner->m_Size ) {
 		CCmdQue *pDmy = new CCmdQue;
-		pDmy->m_pOwner = pOwner;
+		AddChildQue(pOwner, pDmy);
 		pDmy->m_Handle = pOwner->m_Handle;
 		pDmy->m_Offset = pOwner->m_NextOfs;
 		pDmy->m_Len    = SSH2_FX_TRANSBUFLEN;
@@ -2114,6 +2148,7 @@ int CSFtp::RemoteCloseWriteRes(int type, CBuffer *bp, class CCmdQue *pQue)
 
 	if ( pQue->m_hFile != INVALID_HANDLE_VALUE )
 		CloseHandle(pQue->m_hFile);
+	pQue->m_hFile = INVALID_HANDLE_VALUE;
 
 	if ( type >= 0 ) {
 		if ( !StatusErrorCheck(type, bp) )
@@ -2227,7 +2262,7 @@ int CSFtp::RemoteDataWriteRes(int type, CBuffer *bp, class CCmdQue *pQue)
 
 	if ( n < SSH2_FX_TRANSMINMSEC && pOwner->m_Max < SSH2_FX_MAXQUESIZE && (pOwner->m_NextOfs + SSH2_FX_TRANSBUFLEN) < pOwner->m_Size ) {
 		CCmdQue *pDmy = new CCmdQue;
-		pDmy->m_pOwner = pOwner;
+		AddChildQue(pOwner, pDmy);
 		pDmy->m_Path   = pOwner->m_Path;
 		pDmy->m_Handle = pOwner->m_Handle;
 		pDmy->m_hFile  = pOwner->m_hFile;

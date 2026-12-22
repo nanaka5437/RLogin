@@ -178,6 +178,9 @@ public:
 	CArray<CFileNode, CFileNode &> m_FileNode;
 	CArray<CFileNode, CFileNode &> m_SaveNode;
 	class CCmdQue *m_pOwner;
+	int m_ChildCount;		// pending requests with m_pOwner == this
+	BOOL m_bChild;			// counted in m_pOwner->m_ChildCount
+	BOOL m_bDone;			// finished, delete with the last child
 	CBuffer m_MemData;
 	int m_EndCmd;
 	BOOL m_bThrad;
@@ -316,6 +319,9 @@ public:
 
 	CCriticalSection m_CmdQueSema;
 	inline void AddCmdQue(CCmdQue *pQue) { m_CmdQueSema.Lock(); m_CmdQue.AddTail(pQue); m_CmdQueSema.Unlock(); };
+
+	void AddChildQue(CCmdQue *pOwner, CCmdQue *pChild);
+	void DeleteCmdQue(CCmdQue *pQue);
 
 	void SendBuffer(CBuffer *bp);
 	int ReceiveBuffer(CBuffer *bp);
