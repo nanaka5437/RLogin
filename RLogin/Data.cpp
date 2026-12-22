@@ -107,26 +107,23 @@ BOOL IsListEntry(LPCTSTR p)
 }
 BOOL InStrStr(LPCTSTR str, LPCTSTR ptn)
 {
-	LPCTSTR p = _tcsstr(str, ptn);
+	LPCTSTR p, s, e;
+	size_t len = _tcslen(ptn);
 
-	if ( p == NULL )
+	if ( len == 0 )
 		return FALSE;
 
-	while ( p > str && p[-1] <= _T(' ') )
-		str--;
+	for ( p = str ; (p = _tcsstr(p, ptn)) != NULL ; p++ ) {
+		for ( s = p ; s > str && s[-1] <= _T(' ') ; )
+			s--;
+		for ( e = p + len ; *e != _T('\0') && *e <= _T(' ') ; )
+			e++;
 
-	if ( p > str && p[-1] != _T(',') )
-		return FALSE;
+		if ( (s == str || s[-1] == _T(',')) && (*e == _T('\0') || *e == _T(',')) )
+			return TRUE;
+	}
 
-	p += _tcslen(ptn);
-
-	while ( *p != _T('\0') && *p <= _T(' ') )
-		str++;
-
-	if ( *p != _T('\0') && *p != _T(',') )
-		return FALSE;
-
-	return TRUE;
+	return FALSE;
 }
 LPCTSTR StrToHex(LPCTSTR p, DWORD &val)
 {
