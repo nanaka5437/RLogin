@@ -10950,6 +10950,25 @@ BOOL CStringIndex::GetJsonFormat(LPCTSTR str)
 	// index["fff"][0] = "ggg";
 	// index["fff"][1] = "hhh";
 
+	int depth = 0;
+	TCHAR quote = 0;
+
+	// every level is a recursion below
+	for ( LPCTSTR p = str ; *p != _T('\0') ; p++ ) {
+		if ( quote != 0 ) {
+			if ( *p == _T('\\') && p[1] != _T('\0') )
+				p++;
+			else if ( *p == quote )
+				quote = 0;
+		} else if ( *p == _T('"') || *p == _T('\'') )
+			quote = *p;
+		else if ( *p == _T('[') || *p == _T('{') ) {
+			if ( ++depth > 256 )
+				return FALSE;
+		} else if ( *p == _T(']') || *p == _T('}') )
+			depth--;
+	}
+
 	try {
 		SubJsonChara(str);
 
