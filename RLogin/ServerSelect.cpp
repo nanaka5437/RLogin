@@ -161,7 +161,8 @@ void CServerSelect::TreeExpandUpdate(HTREEITEM hTree, BOOL bExpand)
 
 	} else {
 		pIndex->m_Value = 1;
-		m_TreeExpand.Add(path);
+		if ( m_TreeExpand.Find(path) < 0 )
+			m_TreeExpand.Add(path);
 	}
 }
 void CServerSelect::InitExpand(HTREEITEM hTree, UINT nCode)
@@ -265,6 +266,13 @@ void CServerSelect::InitEntry(int nUpdate)
 	BOOL bShowTab = FALSE;
 	BOOL bShowTree = FALSE;
 	BOOL bShowIcon = FALSE;
+
+	// it points into m_TabEntry
+	if ( m_pEditIndex != NULL ) {
+		m_pEditIndex = NULL;
+		if ( m_EditWnd.GetSafeHwnd() != NULL )
+			m_EditWnd.PostMessage(WM_CLOSE, 0, 0);
+	}
 
 	m_TabEntry.RemoveAll();
 
@@ -940,6 +948,7 @@ void CServerSelect::OnDelEntry()
 		}
 	}
 
+	m_EntryNum = (-1);		// the numbers have changed
 	InitEntry(INIT_CALL_UPDATE);
 
 	if ( num >= 0  ) {
@@ -1886,10 +1895,11 @@ CStringIndex *CServerSelect::DragIndex(CPoint point)
 void CServerSelect::UpdateGroupName(CStringIndex *pIndex, LPCTSTR newName)
 {
 	int n;
-	CString path;
+	CString path, old;
 
 	if ( newName != NULL ) {
 		pIndex->GetPath(path);
+		old = path + _T("\\");
 		if ( (n = m_AddGroup.Find(path)) >= 0 )
 			m_AddGroup.RemoveAt(n);
 
@@ -1899,6 +1909,11 @@ void CServerSelect::UpdateGroupName(CStringIndex *pIndex, LPCTSTR newName)
 
 		if ( pIndex->GetSize() <= 0 && pIndex->m_TabData.GetSize() <= 0 && (n = m_AddGroup.Find(path)) < 0 )
 			m_AddGroup.Add(path);
+
+		for ( n = 0 ; n < m_AddGroup.GetSize() ; n++ ) {
+			if ( m_AddGroup[n].Left(old.GetLength()).Compare(old) == 0 )
+				m_AddGroup[n] = path + m_AddGroup[n].Mid(old.GetLength() - 1);
+		}
 
 	} else
 		pIndex->GetPath(path);
