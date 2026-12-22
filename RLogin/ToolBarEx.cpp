@@ -183,9 +183,10 @@ void CToolBarEx::CreateItemImage(int width, int height)
 	GetToolBarCtrl().SetHotImageList(&(ImageList[1]));
 	GetToolBarCtrl().SetDisabledImageList(&(ImageList[2]));
 
-	ImageList[0].Detach();
-	ImageList[1].Detach();
-	ImageList[2].Detach();
+	for ( n = 0 ; n < 3 ; n++ ) {	// the tool bar does not free them
+		m_ImageList[n].DeleteImageList();
+		m_ImageList[n].Attach(ImageList[n].Detach());
+	}
 
 	// Image Index set
 	max = GetToolBarCtrl().GetButtonCount();
@@ -445,7 +446,7 @@ int CStatusBarEx::OnCreate(LPCREATESTRUCT lpCreateStruct)
 		return (-1);
 	
 	CString FontName = ::AfxGetApp()->GetProfileString(_T("Dialog"), _T("FontName"), _T(""));
-	int FontSize = MulDiv(::AfxGetApp()->GetProfileInt(_T("Dialog"), _T("FontSize"), 9), SCREEN_DPI_Y, SYSTEM_DPI_Y);
+	int FontSize = ::AfxGetApp()->GetProfileInt(_T("Dialog"), _T("FontSize"), 9);
 
 	if ( !FontName.IsEmpty() || FontSize != 9 )
 		m_NewFont.CreatePointFont(MulDiv(FontSize * 10, SCREEN_DPI_Y, SYSTEM_DPI_Y), FontName);

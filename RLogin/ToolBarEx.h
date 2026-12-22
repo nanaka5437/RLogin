@@ -18,6 +18,7 @@ public:
 
 	CArray<DropItem, DropItem &> m_DropItem;
 	CWordArray m_ItemImage;
+	CImageList m_ImageList[3];
 	BOOL m_bDarkMode;
 
 public:

@@ -1157,7 +1157,7 @@ BOOL CResToolBarBase::SetToolBar(class CToolBarEx &ToolBar, CWnd *pWnd)
 			if ( DropCount > 0 ) {
 				int item = pNewTab[TabCount];
 				CString key;
-				key.Format(_T("%d-%d"), m_ResId, TabCount);
+				key.Format(_T("%d-%d"), ToolBar.GetDlgCtrlID(), TabCount);
 				item = ::AfxGetApp()->GetProfileInt(_T("ToolBarEx"), key, item);
 				for ( i = 0 ; i <  DropCount ; i++ ) {
 					if ( (TabCount + i) < (int)m_Item.GetSize() && pNewTab[TabCount + i] == (UINT)item )
