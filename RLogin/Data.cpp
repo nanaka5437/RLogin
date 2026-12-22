@@ -13311,12 +13311,16 @@ ENDOF:
 //////////////////////////////////////////////////////////////////////
 // CCodeFlag
 
+static DWORD CodeStep(DWORD code, int step)	// neighbour of a character held as UCS2
+{
+	return CTextRam::UCS4toUCS2(CTextRam::UCS2toUCS4(code) + step);
+}
 void CCodeFlag::Alignment()
 {
 	int n;
 
 	for ( n = 0 ; n < (int)(m_Data.GetSize() - 1) ; n++ ) {
-		if ( m_Data[n].flag == m_Data[n + 1].flag && (m_Data[n].high + 1) == m_Data[n + 1].low ) {
+		if ( m_Data[n].flag == m_Data[n + 1].flag && CodeStep(m_Data[n].high, 1) == m_Data[n + 1].low ) {
 			m_Data[n].high = m_Data[n + 1].high;
 			m_Data.RemoveAt(n + 1);
 			n--;
@@ -13351,7 +13355,7 @@ void CCodeFlag::Add(DWORD low, DWORD high, DWORD flag)	// low, high = UCS4
 				m_Data.InsertAt(n, tmp);
 				n++;
 
-				m_Data[n].low  = high + 1;
+				m_Data[n].low  = CodeStep(high, 1);
 				return;
 
 			} else {
@@ -13366,7 +13370,7 @@ void CCodeFlag::Add(DWORD low, DWORD high, DWORD flag)	// low, high = UCS4
 				//       l=h
 				//     l=====h l==h l==h
 				tmp.low  = m_Data[n].low;
-				tmp.high = low - 1;
+				tmp.high = CodeStep(low, -1);
 				tmp.flag = m_Data[n].flag;
 				m_Data.InsertAt(n, tmp);
 				n++;
@@ -13377,13 +13381,13 @@ void CCodeFlag::Add(DWORD low, DWORD high, DWORD flag)	// low, high = UCS4
 				m_Data.InsertAt(n, tmp);
 				n++;
 
-				m_Data[n].low = high + 1;
+				m_Data[n].low = CodeStep(high, 1);
 				return;
 
 			} else {
 				//       l====h
 				//     l==h  l==h l==h
-				m_Data[n].high = low - 1;
+				m_Data[n].high = CodeStep(low, -1);
 			}
 		}
 
