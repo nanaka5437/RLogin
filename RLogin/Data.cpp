@@ -7973,6 +7973,8 @@ void CKeyNodeTab::DiffIndex(CKeyNodeTab &orig, CStringIndex &index)
 	CString str;
 	CStringIndex tab;
 
+	tab.SetNoCase(FALSE);
+
 	for ( n = 0 ; n < m_Node.GetSize() ; n++ ) {
 		if ( m_Node[n].m_Code == (-1) )
 			continue;
@@ -9536,6 +9538,7 @@ void CParamTab::DiffIndex(CParamTab &orig, CStringIndex &index)
 	}
 
 	if ( m_ExtEnvStr.Compare(orig.m_ExtEnvStr) != 0 ) {
+		index[_T("Env")];		// also when nothing is left
 		env.GetString(m_ExtEnvStr);
 		for ( n = 0 ; n < env.GetSize() ; n++ ) {
 			if ( env[n].m_nIndex.IsEmpty() || env[n].m_String.IsEmpty() )
@@ -9549,7 +9552,7 @@ void CParamTab::DiffIndex(CParamTab &orig, CStringIndex &index)
 		if ( m_TtyMode[n].opcode != orig.m_TtyMode[n].opcode || m_TtyMode[n].param != orig.m_TtyMode[n].param )
 			break;
 	}
-	if ( n < m_TtyMode.GetSize() ) {
+	if ( n < m_TtyMode.GetSize() || m_TtyMode.GetSize() != orig.m_TtyMode.GetSize() ) {
 		index[_T("TtyMode")].SetSize((int)m_TtyMode.GetSize());
 		for ( n = 0 ; n < m_TtyMode.GetSize() ; n++ ) {
 			index[_T("TtyMode")][n].Add(m_TtyMode[n].opcode);
