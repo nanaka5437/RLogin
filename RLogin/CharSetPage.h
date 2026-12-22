@@ -44,6 +44,8 @@ public:
 public:
 	void InitList();
 	void DoInit();
+	void ChangeCharSet();
+	void SetKanjiCode(int code);
 
 // オーバーライド
 protected:

@@ -421,10 +421,23 @@ void CSerEntPage::OnProtoType(UINT nID)
 	SetModified(TRUE);
 	m_pSheet->m_ModFlag |= UMOD_ENTRY;
 }
+void CSerEntPage::SetKanjiCode(int code)
+{
+	if ( m_hWnd == NULL || code < EUC_SET || code > UTF8_SET )
+		return;
+
+	m_KanjiCode = code;
+	CheckRadioButton(IDC_KANJICODE1, IDC_KANJICODE4, IDC_KANJICODE1 + code);
+	m_pSheet->m_ModFlag |= UMOD_ENTRY;
+}
 void CSerEntPage::OnUpdateCheck(UINT nID) 
 {
 	SetModified(TRUE);
 	m_pSheet->m_ModFlag |= UMOD_ENTRY;
+
+	// the font page has the same setting
+	if ( nID >= IDC_KANJICODE1 && nID <= IDC_KANJICODE4 )
+		m_pSheet->m_pCharSetPage->SetKanjiCode(nID - IDC_KANJICODE1);
 }
 void CSerEntPage::OnUpdateEdit() 
 {

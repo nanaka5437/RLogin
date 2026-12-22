@@ -315,7 +315,16 @@ void CCharSetPage::OnReset()
 	DoInit();
 	SetModified(FALSE);
 }
-void CCharSetPage::OnCharSet(UINT nID) 
+void CCharSetPage::SetKanjiCode(int code)
+{
+	if ( m_hWnd == NULL || code < EUC_SET || code > UTF8_SET || code == m_KanjiCode )
+		return;
+
+	CheckRadioButton(IDC_CHARSET1, IDC_CHARSET4, IDC_CHARSET1 + code);
+	ChangeCharSet();
+	m_pSheet->m_ModFlag |= UMOD_TEXTRAM;
+}
+void CCharSetPage::ChangeCharSet()
 {
 	int oldCode = m_KanjiCode;
 
@@ -332,6 +341,13 @@ void CCharSetPage::OnCharSet(UINT nID)
 	m_CharBank4  = m_FontTab[m_BankTab[m_KanjiCode][3]].GetEntryName();
 
 	UpdateData(FALSE);
+}
+void CCharSetPage::OnCharSet(UINT nID) 
+{
+	ChangeCharSet();
+
+	// the server page has the same setting
+	m_pSheet->m_pSerEntPage->SetKanjiCode(m_KanjiCode);
 
 	SetModified(TRUE);
 	m_pSheet->m_ModFlag |= (UMOD_TEXTRAM | UMOD_BANKTAB);
