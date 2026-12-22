@@ -688,7 +688,7 @@ public:
 	int m_LocalWind;
 	int m_LocalPacks;
 
-	int m_RemoteComs;
+	LONGLONG m_RemoteComs;		// uint32 of the peer
 	int m_RemotePacks;
 
 	CStringA m_TypeName;

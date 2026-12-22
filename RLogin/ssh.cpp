@@ -3818,7 +3818,7 @@ void Cssh::SendMsgChannelData(int id)
 
 	for ( ; ; ) {
 		if ( (len = pChan->m_RemotePacks) > pChan->m_RemoteComs )
-			len = pChan->m_RemoteComs;
+			len = (int)pChan->m_RemoteComs;
 
 		if ( len <= 0 ) {
 			m_pFifoMid->ResetFdEvents(IdToFdIn(id), FD_READ);
@@ -5346,8 +5346,8 @@ int Cssh::SSH2MsgChannelOpen(CBuffer *bp)
 
 	pChan->m_TypeName    = type;
 	pChan->m_RemoteID    = id;
-	pChan->m_RemoteComs  = bp->Get32Bit();
-	pChan->m_RemotePacks = bp->Get32Bit();
+	pChan->m_RemoteComs  = (DWORD)bp->Get32Bit();
+	pChan->m_RemotePacks = (int)min((DWORD)bp->Get32Bit(), (DWORD)CHAN_SES_PACKET_DEFAULT);
 	pChan->m_LocalComs   = 0;
 
 	// RFC9987	Secure Shell (SSH) Agent Protocol
@@ -5494,8 +5494,8 @@ int Cssh::SSH2MsgChannelOpenReply(CBuffer *bp, int type)
 
 	pChan->m_Status     |= CHAN_OPEN_REMOTE;
 	pChan->m_RemoteID    = bp->Get32Bit();
-	pChan->m_RemoteComs  = bp->Get32Bit();
-	pChan->m_RemotePacks = bp->Get32Bit();
+	pChan->m_RemoteComs  = (DWORD)bp->Get32Bit();
+	pChan->m_RemotePacks = (int)min((DWORD)bp->Get32Bit(), (DWORD)CHAN_SES_PACKET_DEFAULT);
 
 	switch(pChan->m_Type) {
 	case SSHFT_NONE:
@@ -5581,17 +5581,15 @@ int Cssh::SSH2MsgChannelEof(CBuffer *bp)
 }
 int Cssh::SSH2MsgChannelAdjust(CBuffer *bp)
 {
-	int len;
 	int id = bp->Get32Bit();
 	CFifoChannel *pChan = (id < 0 ? NULL : GetFifoChannel(id));
 
 	if ( pChan == NULL || (pChan->m_Status & CHAN_OPEN_LOCAL) == 0 )
 		return (-1);
 
-	if ( (len = bp->Get32Bit()) < 0 )
-		return (-1);
-
-	pChan->m_RemoteComs += len;
+	// RFC 4254 5.2 : the window must not exceed 2^32 - 1
+	if ( (pChan->m_RemoteComs += (DWORD)bp->Get32Bit()) > 0xFFFFFFFFLL )
+		pChan->m_RemoteComs = 0xFFFFFFFFLL;
 
 	ChannelCheck(IdToFdOut(id), FD_WRITE, NULL);
 
