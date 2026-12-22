@@ -478,10 +478,14 @@ BOOL CFileUpDown::IntelHexDecode(LPCSTR line)
 			}
 			break;
 		case 2:		// segment
+			if ( len < 2 )
+				break;
 			HighWord = work.Get16Bit();
 			m_TransOffs = (LONGLONG)HighWord << 4;
 			break;
 		case 4:		// high word address
+			if ( len < 2 )
+				break;
 			HighWord = work.Get16Bit();
 			m_TransOffs = (LONGLONG)HighWord << 16;
 			break;
@@ -530,7 +534,7 @@ BOOL CFileUpDown::SRecordDecode(LPCSTR line)
 		return TRUE;
 
 	len = work.Get8Bit();
-	if ( len > work.GetSize() )
+	if ( len > work.GetSize() || len < (alen + 1) )
 		return TRUE;
 	len -= (alen + 1);		// addr + sum
 
