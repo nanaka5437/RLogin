@@ -1002,7 +1002,7 @@ void CTelnet::SubOptFunc(char *buf, int len)
 
 		case CPC_STC_SET_BAUDRATE:		// IAC SB COM-PORT-OPTION SET-BAUD <value(4)> IAC SE
 			// 4 Byte (network standard format) 0=current baudrate
-			if ( (int)(ptr + sizeof(unsigned long)) < len )
+			if ( (int)(ptr + sizeof(unsigned long)) <= len )
 				CpcOpt.baudrate = ntohl(*((unsigned long *)(buf + ptr)));
 			break;
 
