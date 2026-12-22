@@ -234,8 +234,14 @@ int CListCtrlExt::GetParamItem(int para)
 }
 int CListCtrlExt::GetSelectMarkData()
 {
-	int n;
-	if ( (n = GetSelectionMark()) >= 0 )
+	int n, i;
+
+	if ( (n = GetSelectionMark()) < 0 || GetItemState(n, LVIS_SELECTED) == 0 ) {
+		if ( (i = GetNextItem((-1), LVNI_SELECTED)) >= 0 )
+			n = i;
+	}
+
+	if ( n >= 0 )
 		return (int)GetItemData(n);
 	return (-1);
 }
