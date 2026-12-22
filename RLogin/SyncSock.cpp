@@ -101,7 +101,7 @@ void  CSyncSock::StatusMsg(int ids)
 	str.Format(CStringLoad(ids), m_ProtoName);
 	((CMainFrame *)m_pMainWnd)->SetStatusText(str);
 }
-LPCSTR CSyncSock::PathNameToFileName(LPCTSTR pathName)
+CStringA CSyncSock::PathNameToFileName(LPCTSTR pathName)
 {
 	LPCTSTR p;
 
