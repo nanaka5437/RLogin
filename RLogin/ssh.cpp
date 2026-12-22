@@ -5323,6 +5323,9 @@ int Cssh::SSH2MsgChannelOpen(CBuffer *bp)
 
 	// RFC9987	Secure Shell (SSH) Agent Protocol
 	if ( type.CompareNoCase("auth-agent@openssh.com") == 0 || type.CompareNoCase("agent-connect") == 0 ) {
+		if ( !m_pDocument->m_TextRam.IsOptEnable(TO_SSHAGENT) )
+			goto FAILURE;
+
 		pChan->m_Type = SSHFT_AGENT;
 		pChan->m_Status |= (CHAN_OPEN_LOCAL | CHAN_OPEN_REMOTE);
 		pChan->m_pFifoBase = new CFifoAgent(m_pDocument, this, pChan);
@@ -5933,6 +5936,10 @@ void Cssh::ReceivePacket2(CBuffer *bp)
 	LPCSTR DisConnectMsg = "unkown error";
 
 #define	GOTODISCONNECT(c, m)	{ DisConnectCode = c; DisConnectMsg = m; goto DISCONNECT; }
+
+	// RFC 4252 6. : connection protocol is not available before the authentication
+	if ( type >= SSH2_MSG_GLOBAL_REQUEST && type <= SSH2_MSG_CHANNEL_FAILURE && (m_SSH2Status & SSH2_STAT_HAVELOGIN) == 0 )
+		GOTODISCONNECT(SSH2_DISCONNECT_PROTOCOL_ERROR, "channel message before authentication");
 
 	switch(type) {
 	case SSH2_MSG_KEXINIT:
