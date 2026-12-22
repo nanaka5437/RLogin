@@ -624,6 +624,8 @@ void CTabBar::OnLButtonDown(UINT nFlags, CPoint point)
 			track.DestroyWindow();
 			ReleaseCapture();
 			m_bTrackMode = FALSE;
+			if ( m_bNumber )
+				SetTabTitle(FALSE);
 			return;
 		}
 
