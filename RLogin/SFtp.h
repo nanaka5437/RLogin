@@ -393,6 +393,7 @@ public:
 	int RemoteDownEndof(int st, class CCmdQue *pQue);
 	int RemoteCloseWriteRes(int type, CBuffer *bp, class CCmdQue *pQue);
 	int RemoteAttrWriteRes(int type, CBuffer *bp, class CCmdQue *pQue);
+	int RemoteTruncWriteRes(int type, CBuffer *bp, class CCmdQue *pQue);
 	int RemoteDataWriteRes(int type, CBuffer *bp, class CCmdQue *pQue);
 	int RemoteOpenWriteRes(int type, CBuffer *bp, class CCmdQue *pQue);
 	int RemoteMkDirWriteRes(int type, CBuffer *bp, class CCmdQue *pQue);
