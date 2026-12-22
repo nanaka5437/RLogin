@@ -1068,16 +1068,19 @@ void CServerSelect::OnServInport()
 			ver = 5;
 
 		if ( ver == 5 ) {
-			CString str;
+			BYTE work[1024];
 			CBuffer buf;
 			CStringIndex index;
 
-			tmp[n] = '\0';
-			str = tmp;
-			buf.Apend((LPBYTE)(LPCTSTR)str, str.GetLength() * sizeof(TCHAR));
+			buf.Apend((LPBYTE)tmp, n);
 
-			while ( index.ReadString(Archive, str) )
-				buf.Apend((LPBYTE)(LPCTSTR)str, str.GetLength() * sizeof(TCHAR));
+			while ( (n = Archive.Read(work, sizeof(work))) > 0 )
+				buf.Apend(work, n);
+
+			if ( ::MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, (LPCSTR)buf.GetPtr(), buf.GetSize(), NULL, 0) > 0 )
+				buf.KanjiConvert(KANJI_UTF8);
+			else
+				buf.KanjiConvert(KANJI_UNKNOWN);
 
 			index.SetNoCase(TRUE);
 			index.SetNoSort(TRUE);
