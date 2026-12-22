@@ -834,13 +834,17 @@ BOOL CMidiData::LoadFile(LPCTSTR fileName)
 	size = (DWORD)File.GetLength();
 	pData = new BYTE[size];
 
-	if ( File.Read((LPSTR)pData, size) != size )
+	if ( File.Read((LPSTR)pData, size) != size ) {
+		delete [] pData;
 		return FALSE;
+	}
 
 	File.Close();
 
-	if ( !SetSmfData(pData, size) )
+	if ( !SetSmfData(pData, size) ) {
+		delete [] pData;
 		return FALSE;
+	}
 
 	delete [] pData;
 
