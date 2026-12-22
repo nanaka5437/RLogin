@@ -521,7 +521,7 @@ void CRLoginView::OnDraw(CDC* pDC)
 	if ( pDoc->m_TextRam.IsInitText() )
 		pDoc->m_TextRam.DrawVram(pDC, sx, sy, ex, ey, this, pDC->IsPrinting());
 	else if ( !m_HaveBack )
-		pDC->FillSolidRect(frame, GetSysColor(COLOR_APPWORKSPACE));
+		pDC->FillSolidRect(frame, GetAppColor(COLOR_APPWORKSPACE));
 
 #ifdef RENDERDC_FLASH
 	if ( bDCRT )
