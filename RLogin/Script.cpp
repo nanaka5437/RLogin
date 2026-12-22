@@ -207,9 +207,24 @@ void CScriptValue::RemoveAll()
 }
 void CScriptValue::ArrayCopy(CScriptValue &data)
 {
-	RemoveAll();
-	for ( int n = 0 ; n < data.m_Array.GetSize() ; n++ )
+	int n;
+	CPtrArray old;
+
+	if ( this == &data )
+		return;
+
+	// data can be one of the present elements, delete them last
+	old.Copy(m_Array);
+	m_Array.RemoveAll();
+	m_Child = NULL;
+
+	for ( n = 0 ; n < data.m_Array.GetSize() ; n++ )
 		Add(data[n]);
+
+	for ( n = 0 ; n < old.GetSize() ; n++ ) {
+		if ( old[n] != NULL )
+			delete (CScriptValue *)(old[n]);
+	}
 }
 void CScriptValue::BufCopy(CScriptValue &data)
 {
@@ -222,6 +237,9 @@ const CScriptValue & CScriptValue::operator = (CScriptValue &data)
 
 	while ( sp->m_Type == VALTYPE_IDENT )
 		sp = (CScriptValue *)(sp->m_Value.m_Ptr);
+
+	if ( sp == this )
+		return *this;
 
 	m_Index = sp->m_Index;
 	m_Type  = sp->m_Type;
@@ -3378,7 +3396,7 @@ int CScript::Exec()
 					// switch(n & 0x03)
 					m_pDoc->ScriptValue(n >> 2, *dp, DOC_MODE_SAVE);
 					*(m_Stack->m_Next) = *dp;
-				} else {
+				} else if ( sp != dp ) {
 					sp->m_Type    = dp->m_Type;
 					sp->m_Value   = dp->m_Value;
 					sp->m_Buf     = dp->m_Buf;
