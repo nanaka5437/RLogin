@@ -252,7 +252,7 @@ void CResTransDlg::TranslateProc(UINT msg, WPARAM wParam, LPARAM lParam)
 
 				for ( m_TransNext = m_TransPos ; m_TransNext < m_TransStrTab.GetSize() && len < 1000 ; m_TransNext++ ) {
 					len += m_TransStrTab[m_TransNext].m_SourceString.GetLength();
-					query += _T("&p=");
+					query += _T("&q=");
 					iconv.StrToRemote(_T("UTF-8"), m_TransStrTab[m_TransNext].m_SourceString, mbs);
 					CHttpSession::QueryString(mbs, query);
 				}
@@ -292,7 +292,12 @@ void CResTransDlg::TranslateProc(UINT msg, WPARAM wParam, LPARAM lParam)
 
 				ip = &(index[_T("data")][_T("translations")]);
 
-				for ( n = 0 ; (m_TransPos + n) < m_TransMax && n < index.GetSize() ; n++ )
+				if ( ip->GetSize() <= 0 ) {
+					m_ProcStat = TransErrMsg(NULL, (LPCTSTR)body) ? TANSPROC_RETRY : TRANSPROC_ENDOF;
+					break;
+				}
+
+				for ( n = 0 ; (m_TransPos + n) < m_TransMax && n < ip->GetSize() ; n++ )
 					m_TransStrTab[m_TransPos + n].SetTargetString((LPCTSTR)(*ip)[n][_T("translatedText")]);
 
 				m_TransPos += n;
@@ -490,7 +495,14 @@ void CResTransDlg::OnOK()
 		}
 	}
 
-	m_ResDataBase.SaveFile(m_ResFileName);
+	FormatErrorReset();
+
+	if ( !m_ResDataBase.SaveFile(m_ResFileName) ) {
+		CString msg;
+		::FormatErrorMessage(msg, _T("Resource file save error\n\n%s"), (LPCTSTR)m_ResFileName);
+		MessageBox(msg, NULL, MB_ICONERROR);
+		return;
+	}
 
 	CRLoginApp *pApp = (CRLoginApp *)::AfxGetApp();
 
