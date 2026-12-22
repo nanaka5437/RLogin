@@ -851,7 +851,7 @@ void CTextRam::fc_TEK_STAT(DWORD ch)
 			break;
 		case ('M' << 8) | 'N':	// set character path to 0 (characters placed equal to rotation)
 			if ( m_Tek_Pos == 1 )
-				m_Tek_Base = m_Tek_Int;
+				m_Tek_Base = ((m_Tek_Int % 4) + 4) % 4;
 			break;
 		case ('M' << 8) | 'Q':	// set character precision to string
 			break;
