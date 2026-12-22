@@ -1835,7 +1835,7 @@ BOOL CExtSocket::ProxyFunc()
 						n = buf.Get8Bit();
 						buf.ConsumeEnd(n);
 					}
-					if ( (flag & HTTP2_FLAG_END_STREAM) != 0 ) {
+					if ( (flag & HTTP2_FLAG_END_STREAM) != 0 && m_ProxyStatus != PRST_HTTP2_TUNNEL ) {
 						m_pHttp2Ctx->SetEndOfStream(sid);
 						break;
 					}
