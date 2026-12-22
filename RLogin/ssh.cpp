@@ -4339,7 +4339,7 @@ int Cssh::SSH2MsgKexDhReply(CBuffer *bp)
 	bp->GetBIGNUM2(spub);
 	bp->GetBuf(&sign);
 
-	if ( !dh_pub_is_valid(m_SaveDh, spub) )
+	if ( m_SaveDh == NULL || !dh_pub_is_valid(m_SaveDh, spub) )
 		goto ENDRET;
 
 	switch(m_DhMode) {
@@ -4361,7 +4361,8 @@ int Cssh::SSH2MsgKexDhReply(CBuffer *bp)
 	tmp.Clear();
 	p = tmp.PutSpc(DH_size(m_SaveDh));
 	n = DH_compute_key(p, spub, m_SaveDh);
-	BN_bin2bn(p, n, ssec);
+	if ( n <= 0 || BN_bin2bn(p, n, ssec) == NULL )
+		goto ENDRET;
 
 	BIGNUM const *pub_key = NULL;
 
@@ -4442,13 +4443,14 @@ int Cssh::SSH2MsgKexDhGexReply(CBuffer *bp)
 	bp->GetBIGNUM2(spub);
 	bp->GetBuf(&sign);
 
-	if ( !dh_pub_is_valid(m_SaveDh, spub) )
+	if ( m_SaveDh == NULL || !dh_pub_is_valid(m_SaveDh, spub) )
 		goto ENDRET;
 
 	tmp.Clear();
 	p = tmp.PutSpc(DH_size(m_SaveDh));
 	n = DH_compute_key(p, spub, m_SaveDh);
-	BN_bin2bn(p, n, ssec);
+	if ( n <= 0 || BN_bin2bn(p, n, ssec) == NULL )
+		goto ENDRET;
 
 	evp_md = (m_DhMode == DHMODE_GROUP_GEX ? EVP_sha1() : EVP_sha256());
 
@@ -6024,7 +6026,7 @@ void Cssh::ReceivePacket2(CBuffer *bp)
 		}
 		break;
 	case SSH2_MSG_KEX_DH_GEX_REPLY:
-		if ( (m_SSH2Status & SSH2_STAT_HAVEPROP) == 0 )
+		if ( (m_SSH2Status & SSH2_STAT_HAVEPROP) == 0 || (m_DhMode != DHMODE_GROUP_GEX && m_DhMode != DHMODE_GROUP_GEX256) || m_SaveDh == NULL )
 			GOTODISCONNECT(SSH2_DISCONNECT_HOST_AUTHENTICATION_FAILED, "KexDhGexReply Not processing KexInit");
 		if ( SSH2MsgKexDhGexReply(bp) )
 			GOTODISCONNECT(SSH2_DISCONNECT_HOST_AUTHENTICATION_FAILED, "KexDhGexReply error");
