@@ -11425,7 +11425,7 @@ void CStringIndex::SubXmlSkip(LPCTSTR &str, TCHAR dem)
 			str++;
 			while ( *str != _T('\0') && *str != _T('\'') )
 				str++;
-			if ( *str != _T('"') )
+			if ( *str != _T('\'') )
 				throw _T("xml string not '");
 			str++;
 		} else if ( *str == _T('[') ) {
@@ -11434,7 +11434,7 @@ void CStringIndex::SubXmlSkip(LPCTSTR &str, TCHAR dem)
 			if ( *str != _T(']') )
 				throw _T("xml object not [...]");
 			str++;
-		} else
+		} else if ( *str != _T('\0') )
 			str++;
 	}
 }
@@ -11473,7 +11473,8 @@ BOOL CStringIndex::SubXmlElemnt(LPCTSTR &str)
 			if ( *str == _T('=') ) {
 				str++;
 				SubXmlValue(str, value);
-			}
+			} else if ( tag.IsEmpty() && *str != _T('\0') )
+				throw _T("xml option tag not elemnt");
 		}
 		return FALSE;
 
