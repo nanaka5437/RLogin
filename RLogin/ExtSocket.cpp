@@ -1954,7 +1954,10 @@ BOOL CExtSocket::ProxyFunc()
 						case HTTP2_SETTINGS_MAX_CONCURRENT_STREAMS:
 							break;
 						case HTTP2_SETTINGS_INITIAL_WINDOW_SIZE:
-							m_pHttp2Ctx->m_Http2WindowBytes[HTTP2_TOTAL_SERVER] = value;
+							if ( value < 0 )
+								break;
+							m_pHttp2Ctx->m_Http2WindowBytes[HTTP2_STREAM_SERVER] += (value - m_pHttp2Ctx->m_Settings[HTTP2_SETTINGS_INITIAL_WINDOW_SIZE]);
+							m_pHttp2Ctx->m_Settings[HTTP2_SETTINGS_INITIAL_WINDOW_SIZE] = value;
 							break;
 						case HTTP2_SETTINGS_MAX_FRAME_SIZE:
 						case HTTP2_SETTINGS_MAX_HEADER_LIST_SIZE:
