@@ -257,7 +257,7 @@ void CFileNode::AutoRename(LPCTSTR p, CString &tmp, int mode)
 #endif
 		if ( (s = _tcschr(renStr, *p)) != NULL || *p < _T(' ') ) {
 			if ( s != NULL && mode != 0 ) {
-				tmp += UniToTstr(renTab[(int)(s - renStr) / sizeof(TCHAR)]);
+				tmp += UniToTstr(renTab[(int)(s - renStr)]);
 			} else {
 				work.Format(_T("%%%02x%%"), *p);
 				tmp += work;
