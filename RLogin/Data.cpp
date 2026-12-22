@@ -2817,6 +2817,9 @@ BOOL CBuffer::GetPackInt(ULONGLONG *pData, int *pFlag, int prefix)
 			if ( (m_Ofs + len) >= m_Len )
 				return FALSE;
 
+			if ( sfift > 56 )
+				return FALSE;
+
 			data += ((ULONGLONG)(p[len] & 0x7F) << sfift);
 			sfift += 7;
 		} while ( (p[len++] & 0x80) != 0 );
@@ -2871,10 +2874,10 @@ BOOL CBuffer::GetPackStr(CStringA &str, int *pFlag, int prefix)
 	if ( !GetPackInt(&data, &flags, prefix) )
 		return FALSE;
 
-	size = (int)data;
-
-	if ( (m_Ofs + size) > m_Len )
+	if ( data > (ULONGLONG)(m_Len - m_Ofs) )
 		return FALSE;
+
+	size = (int)data;
 
 	if ( (flags & (1 << prefix)) != 0 )		// huffman
 		tmp.HuffmanDecode(m_Data + m_Ofs, size);
