@@ -3491,7 +3491,10 @@ int CScript::Exec()
 				*m_Stack = *((double *)*m_Stack);
 			else if ( m_Stack->m_Type == VALTYPE_IDENT && m_pDoc != NULL && (n = m_Stack->GetDocCmds()) != (-1) ) {
 				// switch(n & 0x03)
-				m_pDoc->ScriptValue(n >> 2, *m_Stack, DOC_MODE_IDENT);
+				// *m_Stack is only a reference, elements added to it are not visible
+				CScriptValue tmp;
+				m_pDoc->ScriptValue(n >> 2, tmp, DOC_MODE_IDENT);
+				*m_Stack = tmp;
 			}
 			//else if ( m_Stack->m_Type == VALTYPE_IDENT )
 			//	*m_Stack = *((CScriptValue *)*m_Stack);
@@ -3885,6 +3888,21 @@ int CScript::Exec()
 			} else if ( m_pDoc != NULL && (n = dp->GetDocCmds()) != (-1) ) {
 				// switch(n & 0x03)
 				m_pDoc->ScriptValue(n >> 2, *m_Stack, DOC_MODE_CALL);
+				{
+					// the result is in acc behind the arguments
+					CScriptValue tmp;
+					tmp = (int)0;
+					if ( m_Stack->m_Type != VALTYPE_IDENT ) {
+						tmp.BufCopy(*m_Stack);
+						tmp.m_Value = m_Stack->m_Value;
+						for ( n = len ; n < m_Stack->GetSize() ; n++ ) {
+							dp = (CScriptValue *)(m_Stack->m_Array[n]);
+							if ( dp != NULL && !dp->m_Index.IsEmpty() )
+								tmp.Add(*dp);
+						}
+					}
+					*sp = tmp;
+				}
 				StackPop();
 			} else {
 				throw _T("Function not defined");

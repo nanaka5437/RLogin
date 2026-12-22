@@ -6138,10 +6138,12 @@ void CServerEntry::ScriptValue(int cmds, class CScriptValue &value, int mode)
 		str = GetKanjiCode();
 		value.SetStr(str, mode);
 		SetKanjiCode(str);
+		break;
 	case 12:				// Document.Entry.Protocol
 		str = GetProtoName();
 		value.SetStr(str, mode);
 		m_ProtoType = GetProtoType(str);
+		break;
 	case 13:				// Document.Entry.Chat
 		m_ChatScript.SetString(str);
 		value.SetStr(str, mode);
@@ -8073,9 +8075,9 @@ void CKeyNodeTab::ScriptValue(int cmds, class CScriptValue &value, int mode)
 			if ( value.GetSize() >= 3 ) {
 				value = (int)0;
 				Add((int)value[0], (int)value[1], (LPCTSTR)value[2]);
-			} else if ( value[0].Find(_T("Code")) >= 0 && value[0].Find(_T("Mask")) >= 0 && value[0].Find(_T("Maps")) >= 0 ) {
+			} else if ( value[0].GetIndent().Find(_T("Code")) >= 0 && value[0].GetIndent().Find(_T("Mask")) >= 0 && value[0].GetIndent().Find(_T("Maps")) >= 0 ) {
 				value = (int)0;
-				Add((int)value[0][_T("Code")], (int)value[0][_T("Mask")], (LPCTSTR)value[0][_T("Maps")]);
+				Add((int)value[0].GetAt(_T("Code")), (int)value[0].GetAt(_T("Mask")), (LPCTSTR)value[0].GetAt(_T("Maps")));
 			} else
 				value = (int)1;
 			break;
