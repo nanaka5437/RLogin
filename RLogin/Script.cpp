@@ -321,14 +321,18 @@ void CScriptValue::operator /= (CScriptValue &data)
 		else
 			throw _T("ScriptValue double div zero");
 	} else if ( GetType() == VALTYPE_INT64 || data.GetType() == VALTYPE_INT64 ) {
-		if ( (LONGLONG)data != 0L )
+		if ( (LONGLONG)data == (-1) )
+			*this = (LONGLONG)(0 - (ULONGLONG)(LONGLONG)*this);
+		else if ( (LONGLONG)data != 0L )
 			*this = (LONGLONG)*this / (LONGLONG)data;
 		else
 			throw _T("ScriptValue int64 div zero");
 	} else if ( GetType() == VALTYPE_PTR || data.GetType() == VALTYPE_PTR ) {
 		throw _T("ScriptValue ptr div");
 	} else {
-		if ( (int)data != 0 )
+		if ( (int)data == (-1) )
+			*this = (int)(0 - (unsigned int)(int)*this);
+		else if ( (int)data != 0 )
 			*this = (int)*this / (int)data;
 		else
 			throw _T("ScriptValue int div zero");
@@ -336,7 +340,13 @@ void CScriptValue::operator /= (CScriptValue &data)
 }
 void CScriptValue::operator %= (CScriptValue &data)
 {
-	if ( (int)data != 0 )
+	if ( GetType() == VALTYPE_INT64 || data.GetType() == VALTYPE_INT64 ) {
+		if ( (LONGLONG)data == 0 )
+			throw _T("ScriptValue int64 mod zero");
+		*this = ((LONGLONG)data == (-1) ? (LONGLONG)0 : (LONGLONG)*this % (LONGLONG)data);
+	} else if ( (int)data == (-1) )
+		*this = (int)0;
+	else if ( (int)data != 0 )
 		*this = (int)*this % (int)data;
 	else
 		throw _T("ScriptValue int mod zero");
@@ -370,6 +380,47 @@ void CScriptValue::operator -= (CScriptValue &data)
 		throw _T("ScriptValue ptr sub");
 	else
 		*this = (int)*this - (int)data;
+}
+void CScriptValue::AddNum(int num)
+{
+	switch(GetType()) {
+	case VALTYPE_DOUBLE:
+		*this = (double)*this + (double)num;
+		break;
+	case VALTYPE_INT64:
+		*this = (LONGLONG)*this + (LONGLONG)num;
+		break;
+	case VALTYPE_COMPLEX:
+		{
+			CComplex d = (CComplex &)*this;
+			d.re += (double)num;
+			*this = d;
+		}
+		break;
+	default:
+		*this = (int)*this + num;
+		break;
+	}
+}
+void CScriptValue::SetNum(CScriptValue &data)
+{
+	switch(data.GetType()) {
+	case VALTYPE_DOUBLE:
+		*this = (double)data;
+		break;
+	case VALTYPE_INT64:
+		*this = (LONGLONG)data;
+		break;
+	case VALTYPE_COMPLEX:
+		{
+			CComplex d = (CComplex &)data;
+			*this = d;
+		}
+		break;
+	default:
+		*this = (int)data;
+		break;
+	}
 }
 void CScriptValue::AddStr(CScriptValue &data)
 {
@@ -707,6 +758,8 @@ CScriptValue::operator LONGLONG ()
 		return (LONGLONG)*((double *)(ThrowNullPtr(m_Value.m_Ptr)));
 	case VALTYPE_IDENT:
 		return (LONGLONG)*((CScriptValue *)(ThrowNullPtr(m_Value.m_Ptr)));
+	case VALTYPE_PTR:
+		return (LONGLONG)(INT_PTR)m_Value.m_Ptr;
 	}
 	return (LONGLONG)0;
 }
@@ -1044,7 +1097,7 @@ int CScriptValue::Compare(int mode, CScriptValue *ptr)
 		else if ( GetType() == VALTYPE_PTR || ptr->GetType() == VALTYPE_PTR )
 			c = ((LONGLONG)*this == (LONGLONG)*ptr ? 0 : ((LONGLONG)*this > (LONGLONG)*ptr ? 1 : (-1)));
 		else
-			c = (int)*this - (int)*ptr;
+			c = ((int)*this == (int)*ptr ? 0 : ((int)*this > (int)*ptr ? 1 : (-1)));
 		break;
 	case 2:
 		c = m_Index.Compare(ptr->m_Index);
@@ -3498,8 +3551,9 @@ int CScript::Exec()
 				*((double *)*m_Stack) = *((double *)*m_Stack) + 1.0;
 				*m_Stack = *((double *)*m_Stack);
 			} else if ( m_Stack->m_Type == VALTYPE_IDENT ) {
-				*((CScriptValue *)*m_Stack) = (int)*((CScriptValue *)*m_Stack) + 1;
-				*m_Stack = (int)*((CScriptValue *)*m_Stack);
+				dp = (CScriptValue *)*m_Stack;
+				dp->AddNum(1);
+				m_Stack->SetNum(*dp);
 			} else
 				*m_Stack = (int)0;
 			break;
@@ -3517,8 +3571,9 @@ int CScript::Exec()
 				*((double *)*m_Stack) = *((double *)*m_Stack) - 1.0;
 				*m_Stack = *((double *)*m_Stack);
 			} else if ( m_Stack->m_Type == VALTYPE_IDENT ) {
-				*((CScriptValue *)*m_Stack) = (int)*((CScriptValue *)*m_Stack) - 1;
-				*m_Stack = (int)*((CScriptValue *)*m_Stack);
+				dp = (CScriptValue *)*m_Stack;
+				dp->AddNum((-1));
+				m_Stack->SetNum(*dp);
 			} else
 				*m_Stack = (int)0;
 			break;
@@ -3540,9 +3595,11 @@ int CScript::Exec()
 				*((double *)*m_Stack) = d + 1.0;
 				*m_Stack = d;
 			} else if ( m_Stack->m_Type == VALTYPE_IDENT ) {
-				n = (int)*((CScriptValue *)*m_Stack);
-				*((CScriptValue *)*m_Stack) = (int)*((CScriptValue *)*m_Stack) + 1;
-				*m_Stack = n;
+				CScriptValue tmp;
+				dp = (CScriptValue *)*m_Stack;
+				tmp.SetNum(*dp);
+				dp->AddNum(1);
+				m_Stack->SetNum(tmp);
 			} else
 				*m_Stack = (int)0;
 			break;
@@ -3564,9 +3621,11 @@ int CScript::Exec()
 				*((double *)*m_Stack) = d - 1.0;
 				*m_Stack = d;
 			} else if ( m_Stack->m_Type == VALTYPE_IDENT ) {
-				n = (int)*((CScriptValue *)*m_Stack);
-				*((CScriptValue *)*m_Stack) = (int)*((CScriptValue *)*m_Stack) - 1;
-				*m_Stack = n;
+				CScriptValue tmp;
+				dp = (CScriptValue *)*m_Stack;
+				tmp.SetNum(*dp);
+				dp->AddNum((-1));
+				m_Stack->SetNum(tmp);
 			} else
 				*m_Stack = (int)0;
 			break;
@@ -3686,6 +3745,10 @@ int CScript::Exec()
 				if ( *((LPCDSTR)*m_Stack) != 0 )
 					bJmp = TRUE;
 				break;
+			case VALTYPE_INT64:
+				if ( (LONGLONG)*m_Stack != 0 )
+					bJmp = TRUE;
+				break;
 			default:
 				if ( (int)*m_Stack != 0 )
 					bJmp = TRUE;
@@ -3709,6 +3772,10 @@ int CScript::Exec()
 				break;
 			case VALTYPE_DSTRING:
 				if ( *((LPCDSTR)*m_Stack) == 0 )
+					bJmp = TRUE;
+				break;
+			case VALTYPE_INT64:
+				if ( (LONGLONG)*m_Stack == 0 )
 					bJmp = TRUE;
 				break;
 			default:

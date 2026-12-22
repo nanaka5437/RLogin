@@ -146,6 +146,8 @@ public:
 	void operator %= (CScriptValue &data);
 	void operator += (CScriptValue &data);
 	void operator -= (CScriptValue &data);
+	void AddNum(int num);
+	void SetNum(CScriptValue &data);
 	void AddStr(CScriptValue &data);
 
 	operator int ();
