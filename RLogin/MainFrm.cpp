@@ -1628,8 +1628,13 @@ BOOL CMainFrame::AgeantInit()
 				key.m_Name = Utf8ToTstr(name);
 				key.m_bSecInit = TRUE;
 				key.m_AgeantType = ctype;
-				if ( !key.GetBlob(&blob) )
+
+				try {
+					if ( !key.GetBlob(&blob) )
+						continue;
+				} catch(...) {		// a broken key, the next one can be good
 					continue;
+				}
 
 				for ( i = 0 ; i < m_IdKeyTab.GetSize() ; i++ ) {
 					if ( m_IdKeyTab[i].m_AgeantType == ctype && m_IdKeyTab[i].ComperePublic(&key) == 0 ) {
