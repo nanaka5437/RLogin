@@ -4085,7 +4085,7 @@ LPCTSTR CScript::Format(CScriptValue &local, int base)
 			fmt += *(str++);
 			ll = FALSE;
 
-			if ( *str == '-' || *str == '+' || *str == '0' || *str == ' ' || *str == '#' )
+			while ( *str == '-' || *str == '+' || *str == '0' || *str == ' ' || *str == '#' )
 				fmt += *(str++);
 
 			while ( (*str >= '0' && *str <= '9') || *str == '.' || *str == '*' ) {
@@ -4115,8 +4115,16 @@ LPCTSTR CScript::Format(CScriptValue &local, int base)
 				fmt += *(str++);
 				fmt += *(str++);
 				ll = TRUE;
-			} else if ( *str == 'I' )
-				fmt += *(str++);
+			} else if ( *str == 'I' ) {
+				str++;
+				fmt += _T("I64");
+				ll = TRUE;
+			}
+
+			if ( *str == '\0' ) {
+				m_FormatStr += fmt;
+				break;
+			}
 
 			fmt += *str;
 			switch(*(str++)) {
@@ -4140,6 +4148,10 @@ LPCTSTR CScript::Format(CScriptValue &local, int base)
 				work.Format(fmt, (double)local[base++]);
 				break;
 			case 's': case 'S':
+				// the argument is always LPCTSTR
+				fmt.Remove(_T('h'));
+				fmt.Remove(_T('l'));
+				fmt.SetAt(fmt.GetLength() - 1, _T('s'));
 				work.Format(fmt, (LPCTSTR)local[base++]);
 				break;
 
