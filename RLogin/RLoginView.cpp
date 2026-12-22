@@ -337,6 +337,7 @@ CRLoginView::CRLoginView()
 	m_LastMouseClock = 0;
 	m_bLButtonTrClk = FALSE;
 	m_ClipUpdateLine = FALSE;
+	m_HighSurrogate = 0;
 	m_ClipSavePoint.x = m_ClipSavePoint.y = 0;
 	m_RclickTimer = 0;
 
@@ -1919,6 +1920,16 @@ void CRLoginView::OnChar(UINT nChar, UINT nRepCnt, UINT nFlags)
 
 	if ( (nFlags & 0x2000) != 0 )	// with Alt key
 		tmp.PutWord(0x1B);
+
+	if ( (nChar & 0xFC00) == 0xD800 ) {		// wait for the second half
+		m_HighSurrogate = (WCHAR)nChar;
+		return;
+	}
+
+	if ( (nChar & 0xFC00) == 0xDC00 && m_HighSurrogate != 0 )
+		tmp.PutWord(m_HighSurrogate);
+
+	m_HighSurrogate = 0;
 
 	tmp.PutWord(nChar);
 	SendBuffer(tmp);

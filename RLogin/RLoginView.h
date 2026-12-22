@@ -116,6 +116,7 @@ public:
 	int GetClipboard(CBuffer *bp);
 	int SetClipboard(CBuffer *bp);
 
+	WCHAR m_HighSurrogate;		// first half received by OnChar
 	BOOL m_KeyMacFlag;
 	BOOL m_KeyMacSizeCheck;
 	CBuffer m_KeyMacBuf;
