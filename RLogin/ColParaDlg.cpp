@@ -645,7 +645,7 @@ void CColParaDlg::OnDrawItem(int nIDCtl, LPDRAWITEMSTRUCT lpDrawItemStruct)
 		n = (nIDCtl == IDC_BOXTEXT ? 0 : 1);
 		dc.Attach(lpDrawItemStruct->hDC);
 		m_ColBox[n + 16].GetClientRect(rect);
-		dc.FillSolidRect(rect, m_FontCol[n] > 16 ? m_pSheet->m_pTextRam->m_ColTab[m_FontCol[n]] : EditColor(m_FontCol[n]));
+		dc.FillSolidRect(rect, m_FontCol[n] >= 16 ? m_pSheet->m_pTextRam->m_ColTab[m_FontCol[n]] : EditColor(m_FontCol[n]));
 		dc.Detach();
 	} else
 		CTreePage::OnDrawItem(nIDCtl, lpDrawItemStruct);
