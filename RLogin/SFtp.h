@@ -307,6 +307,7 @@ public:
 	BOOL m_bPostMsg;
 	BOOL m_bBuzy;
 	BOOL m_bTheadExec;
+	BOOL m_bServerClose;
 
 #ifdef	USE_OLE
 	CSFtpDropTarget m_DropTarget;

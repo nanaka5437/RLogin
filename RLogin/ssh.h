@@ -565,6 +565,7 @@ public:
 	virtual void FifoEvents(int nFd, CFifoBuffer *pFifo, DWORD fdEvent, void *pParam);
 
 	HANDLE FifoFlowCheck(int nFd);
+	void Detach();
 };
 
 class CFifoSocks : public CFifoSync
