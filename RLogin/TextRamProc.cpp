@@ -5110,6 +5110,8 @@ void CTextRam::fc_OSCEXE(DWORD ch)
 				tmp += *(p++);
 			if ( *p == ';' )
 				p++;
+			if ( n < EXTCOL_SP_BEGIN || n >= EXTCOL_MAX )
+				continue;
 			m_ColTab[n] = GetCharColor(m_AttNow);
 			ParseColor(cmd, n, tmp, ch);
 		}
@@ -5287,6 +5289,8 @@ void CTextRam::fc_OSCEXE(DWORD ch)
 				//	n = 1  <- resource colorUL (UNDERLINE).
 				//	n = 2  <- resource colorBL (BLINK).
 				//	n = 3  <- resource colorRV (REVERSE).
+			if ( n < EXTCOL_SP_BEGIN || n >= EXTCOL_MAX )
+				continue;
 			m_ColTab[n] = GetCharColor(m_AttNow);
 			ParseColor(cmd, n, _T("reset"), ch);
 		}
