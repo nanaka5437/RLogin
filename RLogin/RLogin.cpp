@@ -203,16 +203,16 @@ void CCommandLineInfoEx::ParseParam(const TCHAR* pszParam, BOOL bFlag, BOOL bLas
 
 	case 8:			// sx
 		m_PasStat = 0;
-		if ( bFlag )
+		if ( bFlag && !IsDigits(pszParam) )
 			break;
-		m_ScreenX = _tstoi(pszParam);
+		m_ScreenX = (bFlag ? 0 - _tstoi(pszParam) : _tstoi(pszParam));
 		ParseLast(bLast);
 		return;
 	case 9:			// sy
 		m_PasStat = 0;
-		if ( bFlag )
+		if ( bFlag && !IsDigits(pszParam) )
 			break;
-		m_ScreenY = _tstoi(pszParam);
+		m_ScreenY = (bFlag ? 0 - _tstoi(pszParam) : _tstoi(pszParam));
 		ParseLast(bLast);
 		return;
 	case 10:		// cx
@@ -436,7 +436,7 @@ void CCommandLineInfoEx::GetString(CString &str)
 	}
 
 	if ( !m_Name.IsEmpty() ) {
-		tmp.Format(_T(" /entry \"%s\""), (LPCTSTR)m_Name);
+		tmp.Format(_T(" /entry %s"), ShellEscape(m_Name));
 		str += tmp;
 	}
 
@@ -520,7 +520,12 @@ void CCommandLineInfoEx::GetString(CString &str)
 	//	str += _T(" /inusea");
 
 	if ( m_InPane )
-		str += _T(" /inpne");
+		str += _T(" /inpane");
+
+	if ( !m_Path.IsEmpty() ) {
+		tmp.Format(_T(" /file %s"), ShellEscape(m_Path));
+		str += tmp;
+	}
 
 	if ( !m_Idkey.IsEmpty() ) {
 		tmp.Format(_T(" /idkey %s"), ShellEscape(m_Idkey));
@@ -558,7 +563,8 @@ void CCommandLineInfoEx::SetString(LPCTSTR str)
 		LPCTSTR pParam = param[n];
 		BOOL bFlag = FALSE;
 		BOOL bLast = ((n + 1) == param.GetSize());
-		if ( pParam[0] == _T('-') || pParam[0] == _T('/') ) {
+		// GetString always writes the value of an option, it may start with - or /
+		if ( m_PasStat == 0 && (pParam[0] == _T('-') || pParam[0] == _T('/')) ) {
 			bFlag = TRUE;
 			pParam++;
 		}
@@ -575,7 +581,12 @@ LPCTSTR CCommandLineInfoEx::ShellEscape(LPCTSTR str)
 			work += _T('\\');
 		work += *(str++);
 	}
-	work += _T('"');
+
+	// a backslash before the closing quote would escape it, put it behind
+	int len = work.GetLength();
+	while ( len > 1 && work[len - 1] == _T('\\') )
+		len--;
+	work.Insert(len, _T('"'));
 
 	return work;
 }
