@@ -596,6 +596,8 @@ CMidiData::CMidiData(CWnd *pWnd)
 	m_PlayPos = m_SeekPos = 0;
 	m_hStream = NULL;
 	m_pMainWnd = (CMainFrame *)pWnd;
+	m_StopCount = 0;
+	m_bLoad = FALSE;
 
 	ZeroMemory(m_mmlPos, sizeof(m_mmlPos));
 	ZeroMemory(m_mmlBase, sizeof(m_mmlBase));
@@ -639,13 +641,26 @@ CMidiData::~CMidiData()
 		midiStreamClose(m_hStream);
 	}
 
-	if ( m_hThread != NULL )
+	if ( m_hThread != NULL ) {
+		PostThreadMessage(m_dwThreadID, WM_QUIT, 0, 0);
+		WaitForSingleObject(m_hThread, 1000);
 		CloseHandle(m_hThread);
+	}
 
 	for ( n = 0 ; n < MIDIHDR_MAX ; n++ )
 		delete [] m_MidiHdr[n].lpData;
 }
 
+void CMidiData::DeleteNode(CNode *pNode)
+{
+	if ( m_pPlayNode == pNode )
+		m_pPlayNode = pNode->m_Next;
+	if ( m_pDispNode == pNode )
+		m_pDispNode = pNode->m_Next;
+
+	Unlink(pNode);
+	FreeNode(pNode);
+}
 void CMidiData::SetBuffer(BYTE *pData, int len)
 {
 	m_Pos = 0;
@@ -2182,8 +2197,7 @@ void CMidiData::UpdateData(CMMLData *pData)
 				break;
 			// 同じノートオフを削除
 			if ( pNode->m_Cmd == pOffNode->m_Cmd && pNode->m_Pam.m_DWord == pOffNode->m_Pam.m_DWord ) {
-				Unlink(pNode);
-				FreeNode(pNode);
+				DeleteNode(pNode);
 			}
 		}
 		break;
@@ -2209,8 +2223,7 @@ void CMidiData::UpdateData(CMMLData *pData)
 			if ( pOnNode->m_Pos != pNode->m_Pos )
 				break;
 			if ( pOnNode->m_Cmd == pNode->m_Cmd ) {
-				Unlink(pNode);
-				FreeNode(pNode);
+				DeleteNode(pNode);
 			}
 		}
 		break;
@@ -2233,6 +2246,7 @@ BOOL CMidiData::LoadMML(LPCSTR str, int nInit)
 
 	if ( nInit == 3 ) {
 		CBuffer tmp;
+		CSingleLock lock(&m_PlaySync, TRUE);
 		Stop();
 		tmp.Base64Decode(str);
 		return SetSmfData(tmp.GetPtr(), tmp.GetSize());
@@ -2248,8 +2262,16 @@ BOOL CMidiData::LoadMML(LPCSTR str, int nInit)
 		if ( DpiAwareDoModal(dlg) != IDOK )
 			return FALSE;
 		return SaveMML(dlg.GetPathName());
+	}
 
-	} else if ( nInit == 0 || nInit == 1 ) {
+	// a message box of the bar check can lead to the next melody
+	if ( m_bLoad )
+		return FALSE;
+	m_bLoad = TRUE;
+
+	CSingleLock lock(&m_PlaySync, TRUE);
+
+	if ( nInit == 0 || nInit == 1 ) {
 		Stop();
 
 		if ( nInit == 0 )
@@ -2297,6 +2319,8 @@ BOOL CMidiData::LoadMML(LPCSTR str, int nInit)
 	UpdateStep(&m_mmlData);
 	UpdateData(&m_mmlData);
 	m_mmlData.RemoveAll();
+
+	m_bLoad = FALSE;
 
 	return TRUE;
 }
@@ -2736,19 +2760,33 @@ DWORD WINAPI CMidiData::ThreadProc(void *lpParameter)
 
 	while( GetMessage(&msg, NULL, 0, 0) > 0 ) {
 		switch(msg.message) {
+		case WM_APP + 1:		// Stop
+			InterlockedDecrement(&(pMidi->m_StopCount));
+			break;
 		case MM_MOM_POSITIONCB:
+			if ( InterlockedCompareExchange(&(pMidi->m_StopCount), 0, 0) > 0 )
+				break;			// from before the stop
 			pMidiHdr = (MIDIHDR*)msg.lParam;
 			pEvent = (MIDIEVENT*)&(pMidiHdr->lpData[pMidiHdr->dwOffset]);
 			if ( (pEvent->dwEvent & 0xFF000000) == ((MEVT_COMMENT << 24) | MEVT_F_CALLBACK) ) {
 				switch(*((DWORD *)(pEvent->dwParms))) {
 				case 0x0000:	// Next Stream
-					pMidiHdr->dwFlags = 0;
-					if ( !pMidi->StreamQueIn() )
-						pMidi->Stop();
+					{
+						CSingleLock lock(&(pMidi->m_PlaySync), TRUE);
+						if ( InterlockedCompareExchange(&(pMidi->m_StopCount), 0, 0) > 0 )
+							break;
+						pMidiHdr->dwFlags = 0;
+						if ( !pMidi->StreamQueIn() )
+							pMidi->Stop();
+					}
 					break;
 				case 0x0001:	// Speak
-					if ( pMidi->m_pMainWnd != NULL )
-						pMidi->m_pMainWnd->Speak(MbsToTstr((LPCSTR)((BYTE *)(pEvent->dwParms) + sizeof(DWORD))));
+					if ( pMidi->m_pMainWnd != NULL ) {
+						CStringA mbs((LPCSTR)((BYTE *)(pEvent->dwParms) + sizeof(DWORD)), (int)(pEvent->dwEvent & 0x00FFFFFF) - (int)sizeof(DWORD));
+						CString *pStr = new CString(MbsToTstr(mbs));
+						if ( !pMidi->m_pMainWnd->PostMessage(WM_SPEAKMSG, 1, (LPARAM)pStr) )
+							delete pStr;
+					}
 					break;
 				}
 			}
@@ -2764,13 +2802,14 @@ BOOL CMidiData::StreamQueIn()
 	int rt = FALSE;
 	int n, i, a;
 	MIDIEVENT *pEvent;
+	CSingleLock lock(&m_PlaySync, TRUE);
 
 	for ( n = 0 ; m_pPlayNode != NULL && n < MIDIHDR_MAX ;  n++ ) {
 		if ( m_MidiHdr[n].dwFlags != 0 )
 			continue;
 
 		for ( i = 0 ; m_pPlayNode != NULL ; ) {
-			if ( (a = m_pPlayNode->GetEventSize()) <= 0 ) {
+			if ( (a = m_pPlayNode->GetEventSize()) <= 0 || (a + 24) > MIDIDATA_MAX ) {
 				m_pPlayNode = m_pPlayNode->m_Next;
 				continue;
 			}
@@ -2830,8 +2869,10 @@ BOOL CMidiData::StreamQueIn()
 
 void CMidiData::Play()
 {
-	if ( m_hStream == NULL )
+	if ( m_hStream == NULL || m_bLoad )
 		return;
+
+	CSingleLock lock(&m_PlaySync, TRUE);
 
 	switch(m_PlayMode) {
 	case 0:		// Stop
@@ -2868,6 +2909,8 @@ void CMidiData::Stop()
 	if ( m_hStream == NULL )
 		return;
 
+	CSingleLock lock(&m_PlaySync, TRUE);
+
 	m_PlayPos = m_SeekPos = 0;
 	m_pPlayNode = m_pDispNode = NULL;
 	m_PlayMode = 0;
@@ -2879,6 +2922,11 @@ void CMidiData::Stop()
 		midiOutUnprepareHeader((HMIDIOUT)m_hStream, &(m_MidiHdr[n]), sizeof(MIDIHDR));
 		m_MidiHdr[n].dwFlags = 0;
 	}
+
+	// ignore what the thread still has to read up to here
+	InterlockedIncrement(&m_StopCount);
+	if ( !PostThreadMessage(m_dwThreadID, WM_APP + 1, 0, 0) )
+		InterlockedDecrement(&m_StopCount);
 }
 
 void CMidiData::GetCurrentStep(DWORD pos, int &step, int &div)

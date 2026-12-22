@@ -4640,6 +4640,13 @@ LRESULT CMainFrame::OnSpeakMsg(WPARAM wParam, LPARAM lParam)
 	CCurPos spos, epos;
 	ULONG skipd;
 
+	if ( wParam == 1 ) {		// from CMidiData
+		CString *pStr = (CString *)lParam;
+		Speak(*pStr);
+		delete pStr;
+		return TRUE;
+	}
+
 	memset(&eventItem, 0, sizeof(SPEVENT));
 
 	while( pVoice->GetEvents(1, &eventItem, NULL ) == S_OK ) {

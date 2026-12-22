@@ -1,6 +1,7 @@
 #pragma once
 
 #include <mmsystem.h>
+#include <afxmt.h>
 
 //////////////////////////////////////////////////////////////////////
 // CMidiData クラスのインターフェイス
@@ -187,6 +188,11 @@ public:
 	CNode *m_pStep;
 	DWORD m_LastClock;
 	CMainFrame *m_pMainWnd;
+	CCriticalSection m_PlaySync;
+	LONG m_StopCount;
+	BOOL m_bLoad;
+
+	void DeleteNode(CNode *pNode);
 
 	static DWORD WINAPI ThreadProc(void *lpParameter);
 	BOOL StreamQueIn();
