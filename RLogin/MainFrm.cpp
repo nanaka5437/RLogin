@@ -1421,6 +1421,7 @@ BOOL CMainFrame::PreCreateWindow(CREATESTRUCT& cs)
 #define AGENT_PUTTY_PIPE_NAME	PagentPipeName()
 #define AGENT_COPYDATA_ID		0x804e50ba   /* random goop */
 #define AGENT_MAX_MSGLEN		(16 * 1024)
+#define AGENT_MAX_PIPELEN		(256 * 1024)
 
 BOOL CMainFrame::WageantQuery(CBuffer *pInBuf, CBuffer *pOutBuf, LPCTSTR pipename)
 {
@@ -1450,9 +1451,9 @@ BOOL CMainFrame::WageantQuery(CBuffer *pInBuf, CBuffer *pOutBuf, LPCTSTR pipenam
 
 	if ( ReadFile(hPipe, readBuffer, 4, &readByte, NULL) && readByte == 4 ) {
 		len = (readBuffer[0] << 24) | (readBuffer[1] << 16) | (readBuffer[2] << 8) | (readBuffer[3]);
-		if ( len > 0 && len < AGENT_MAX_MSGLEN ) {
+		if ( len > 0 && len <= AGENT_MAX_PIPELEN ) {
 			for ( n = 0 ; n < len ; ) {
-				if ( !ReadFile(hPipe, readBuffer, 4096, &readByte, NULL) ) {
+				if ( !ReadFile(hPipe, readBuffer, (len - n) < 4096 ? (len - n) : 4096, &readByte, NULL) || readByte == 0 ) {
 					pOutBuf->Clear();
 					break;
 				}
@@ -1481,6 +1482,9 @@ BOOL CMainFrame::PageantQuery(CBuffer *pInBuf, CBuffer *pOutBuf)
 	COPYDATASTRUCT cds;
 	CStringA mbs;
 
+	if ( pInBuf->GetSize() > AGENT_MAX_MSGLEN )
+		return FALSE;
+
 	if ( (pWnd = FindWindow(_T("Pageant"), _T("Pageant"))) == NULL )
 		return FALSE;
 
@@ -1495,7 +1499,6 @@ BOOL CMainFrame::PageantQuery(CBuffer *pInBuf, CBuffer *pOutBuf)
 		return FALSE;
 	}
 
-	ASSERT(pInBuf->GetSize() < AGENT_MAX_MSGLEN);
 	memcpy(p, pInBuf->GetPtr(), pInBuf->GetSize());
 
 	mbs = TstrToMbs(mapname);
@@ -1691,7 +1694,7 @@ BOOL CMainFrame::AgeantKeyAdd(int type, CIdKey *pKey)
 
 	work.Put8Bit(SSH_AGENTC_ADD_IDENTITY);
 	work.Apend(blob.GetPtr(), blob.GetSize());
-	work.PutStr(TstrToMbs(pKey->m_Name));
+	work.PutStr(TstrToUtf8(pKey->m_Name));
 	
 	in.PutBuf(work.GetPtr(), work.GetSize());
 
