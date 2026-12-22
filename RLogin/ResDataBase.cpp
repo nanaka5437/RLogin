@@ -1023,6 +1023,23 @@ void CResMenuBase::Serialize(int mode, class CBuffer &buf)
 HMENU CResMenuBase::GetMenuHandle()
 {
 	CBuffer tmp;
+	int n, depth = 0;
+	BOOL last[32];
+
+	// LoadMenuIndirect reads on until every level has its end mark
+	last[0] = FALSE;
+	for ( n = 0 ; n < m_Data.GetSize() && depth >= 0 ; n++ ) {
+		if ( (m_Data[n].m_Option & MF_POPUP) != 0 ) {
+			last[depth] = ((m_Data[n].m_Option & MF_END) != 0 ? TRUE : FALSE);
+			if ( ++depth >= 32 )
+				return NULL;
+			last[depth] = FALSE;
+		} else if ( (m_Data[n].m_Option & MF_END) != 0 ) {
+			while ( --depth >= 0 && last[depth] );
+		}
+	}
+	if ( depth >= 0 )
+		return NULL;
 
 	try {
 		Serialize(TRUE, tmp);
@@ -1518,6 +1535,8 @@ BOOL CResDataBase::LoadFile(LPCTSTR pFilename)
 				if ( work.m_ResId == IDD_ABOUTBOX )		// バージョン情報ダイアログは、読み込まない
 					continue;
 				work.SetIndex(FALSE, index[i][n]);
+				if ( work.m_dlgVer != 1 || work.m_signature != 0xFFFF || (work.m_style & DS_SETFONT) == 0 )
+					continue;
 				if ( BinaryFind((void *)(work.m_ResId), m_Dialog.GetData(), sizeof(CDlgTempBase), (int)m_Dialog.GetSize(), ResIdCmp, &b) ) {
 					if ( bVerErr )
 						m_Dialog[b].CopyData(work);
@@ -2002,8 +2021,9 @@ BOOL CResDataBase::LoadResMenu(LPCTSTR lpszName, HMENU &hMenu)
 
 	if ( IS_INTRESOURCE(lpszName) && m_Menu.GetData() > 0 && BinaryFind((void *)LOWORD((DWORD_PTR)lpszName), m_Menu.GetData(), sizeof(CResMenuBase), (int)m_Menu.GetSize(), ResIdCmp, &n) ) {
 		hMenu = m_Menu[n].GetMenuHandle();
+	}
 
-	} else {
+	if ( hMenu == NULL ) {
 		if ( (hInst = ::AfxFindResourceHandle(lpszName, RT_MENU)) == NULL )
 			return FALSE;
 
