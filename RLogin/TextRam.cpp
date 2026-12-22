@@ -2167,7 +2167,7 @@ CTextRam::CTextRam()
 	m_MouseOldPos.y = (-1);
 	m_Loc_Mode  = 0;
 	memset(m_MetaKeys, 0, sizeof(m_MetaKeys));
-	m_TitleMode = WTTL_ENTRY;
+	m_TitleMode = WTTL_ENTRY | WTTL_REPORT;
 	m_MediaCopyMode = MEDIACOPY_NONE;
 	m_StsMode = 0;
 	m_StsLine = 0;
@@ -3096,7 +3096,7 @@ void CTextRam::Init()
 	m_MouseMode[3]   = 16;
 
 	memset(m_MetaKeys, 0, sizeof(m_MetaKeys));
-	m_TitleMode = WTTL_ENTRY;
+	m_TitleMode = WTTL_ENTRY | WTTL_REPORT;
 
 	m_DefTermPara[TERMPARA_VTLEVEL] = m_VtLevel = DEFVAL_VTLEVEL;
 	m_DefTermPara[TERMPARA_FIRMVER] = m_FirmVer = DEFVAL_FIRMVER;
