@@ -1142,8 +1142,6 @@ CRegExNode *CRegEx::CompileSub(DCHAR endc)
 				rp = rp->m_Left;
 				break;
 			}
-			if ( rp->m_Left->m_Left == NULL )
-				break;
 			rp->m_Left->m_Left = CompileSub(')');
 			if ( (n & 002) != 0 )
 				CompileReverse(rp->m_Left->m_Left);
@@ -1189,14 +1187,18 @@ CRegExNode *CRegEx::CompileSub(DCHAR endc)
 			// -(b)-[c]-(b)-
 			//   +- [a] -+
 			tp = AllocNode(RGE_BRANCHES);
-			tp->m_Right = tmp.m_Left;
+			np = AllocNode(RGE_BRANCHES);
+			if ( tmp.m_Left != NULL ) {
+				tp->m_Right = tmp.m_Left;
+				rp->m_Left = np;
+			} else
+				tp->m_Right = np;
 			tmp.m_Left = tp;
-			tp->m_Left = CompileSub(EOF);
+			tp->m_Left = CompileSub(endc);		// the rest, including endc
 			while ( tp->m_Left != NULL )
 				tp = tp->m_Left;
-			tp->m_Left = rp->m_Left = AllocNode(RGE_BRANCHES);
-			rp = rp->m_Left;
-		    break;
+			tp->m_Left = np;
+			return tmp.m_Left;
 
 		CHARMATCH:
 		default:
