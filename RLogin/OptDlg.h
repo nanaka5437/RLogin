@@ -121,6 +121,7 @@ public:
 	} m_psh;
 	CPtrArray m_Tab;
 	int m_ActivePage;
+	int m_InitType;
 
 // クラスファンクション
 public:

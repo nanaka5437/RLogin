@@ -328,8 +328,16 @@ void CSerEntPage::OnReset()
 {
 	ASSERT(m_pSheet != NULL && m_pSheet->m_pEntry != NULL);
 
-	DoInit();
-	SetModified(FALSE);
+	UpdateData(TRUE);
+
+	m_ExtEnvStr   = m_pSheet->m_pParamTab->m_ExtEnvStr;
+	m_UsePassDlg  = (m_pSheet->m_pTextRam->IsOptEnable(TO_RLUSEPASS) ? TRUE : FALSE);
+	m_UseProxyDlg = (m_pSheet->m_pTextRam->IsOptEnable(TO_PROXPASS)  ? TRUE : FALSE);
+
+	if ( m_pSheet->m_InitType == 2 )	// Copy Entry option
+		m_KanjiCode = m_pSheet->m_pEntry->m_KanjiCode;
+
+	UpdateData(FALSE);
 }
 
 void CSerEntPage::OnComconfig() 
