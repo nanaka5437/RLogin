@@ -261,6 +261,7 @@ void CPfdListDlg::OnPfdEdit()
 {
 	int n, pos;
 	CPfdParaDlg dlg;
+	int idx;
 	CDWordArray save;
 
 	for ( pos = 0 ; pos < m_List.GetItemCount() ; pos++ ) {
@@ -282,6 +283,7 @@ void CPfdListDlg::OnPfdEdit()
 		return;
 
 	m_Data[n] = dlg.m_Data;
+	idx = n;
 
 	for ( n = 0 ; n < m_List.GetItemCount() ; n++ ) {
 		if ( n != pos && m_List.GetItemState(n, LVIS_SELECTED) != 0 )
@@ -291,11 +293,10 @@ void CPfdListDlg::OnPfdEdit()
 	InitList();
 
 	if ( save.GetSize() > 0 ) {
-		pos = m_List.GetParamItem((int)save[0]);
-		for ( n = 1 ; n < save.GetSize() ; n++ )
+		for ( n = 0 ; n < save.GetSize() ; n++ )
 			m_List.SetItemState(m_List.GetParamItem((int)save[n]), LVIS_SELECTED, LVIS_SELECTED);
 	}
-	m_List.SetSelectMarkItem(pos);
+	m_List.SetSelectMarkItem(m_List.GetParamItem(idx));
 }
 
 void CPfdListDlg::OnPfdDel() 
@@ -408,6 +409,8 @@ void CPfdListDlg::OnEditCopy()
 	int n;
 	CString text, tmp;
 
+	UpdateCheck();
+
 	for ( n = 0 ; n < m_Data.GetSize() ; n++ ) {
 		text += (m_Data[n].m_EnableFlag ? _T("Enable") : _T("Disable")); text += _T("\t");
 		text += ListenTypeName[m_Data[n].m_ListenType]; text += _T("\t");
@@ -428,16 +431,21 @@ void CPfdListDlg::OnEditPaste()
 	CString text, line;
 	CStringArrayExt param;
 	CPfdData tmp;
+	BOOL bClear = FALSE;
 
 	if ( !((CMainFrame *)::AfxGetMainWnd())->CopyClipboardData(text) )
 		return;
 
-	m_Data.RemoveAll();
+	UpdateCheck();
 
 	for ( p = text ; ; p++ ) {
 		if ( *p == _T('\0') || *p == _T('\n') ) {
 			param.GetString(line, _T('\t'));
 			if ( param.GetSize() >= 6 ) {
+				if ( !bClear ) {
+					m_Data.RemoveAll();
+					bClear = TRUE;
+				}
 				tmp.m_EnableFlag = (param[0].CompareNoCase(_T("Enable")) == 0 ? TRUE : FALSE);
 				if ( param[1].CompareNoCase(ListenTypeName[0]) == 0 ) tmp.m_ListenType = 0;
 				else if ( param[1].CompareNoCase(ListenTypeName[1]) == 0 ) tmp.m_ListenType = 1;
