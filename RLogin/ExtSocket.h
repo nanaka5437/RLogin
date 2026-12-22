@@ -131,6 +131,7 @@ public:
 	SSL_CTX *m_SSL_pCtx;
 	SSL *m_SSL_pSock;
 	BOOL m_SSL_keep;
+	BOOL m_SSL_bHostCheck;
 	CString m_SSL_Msg;
 	CStringA m_SSL_alpn;
 
