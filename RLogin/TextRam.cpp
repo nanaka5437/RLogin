@@ -5421,13 +5421,13 @@ void CTextRam::EditCopy(CCurPos sps, CCurPos eps, BOOL rectflag, BOOL lineflag)
 				fcn = vp[x].m_Vram.fcol;
 				bcn = vp[x].m_Vram.bcol;
 
-				if ( (vp[x].m_Vram.attr & ATT_EXTVRAM) != 0 && (vp->GetEatt() & EATT_FRGBCOL) != 0 )
-					frgb = vp->GetFrgb();
+				if ( (vp[x].m_Vram.attr & ATT_EXTVRAM) != 0 && (vp[x].GetEatt() & EATT_FRGBCOL) != 0 )
+					frgb = vp[x].GetFrgb();
 				else
 					frgb = m_ColTab[fcn];
 
-				if ( (vp[x].m_Vram.attr & ATT_EXTVRAM) != 0 && (vp->GetEatt() & EATT_BRGBCOL) != 0 )
-					brgb = vp->GetBrgb();
+				if ( (vp[x].m_Vram.attr & ATT_EXTVRAM) != 0 && (vp[x].GetEatt() & EATT_BRGBCOL) != 0 )
+					brgb = vp[x].GetBrgb();
 				else
 					brgb = m_ColTab[bcn];
 
