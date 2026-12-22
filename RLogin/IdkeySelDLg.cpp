@@ -609,6 +609,8 @@ void CIdkeySelDLg::OnIdkeyExport()
 			(pKey->SaveFileFormat(m_ExportStyle) != m_ExportStyle ? (LPCTSTR)CStringLoad(IDS_IDKEYSSAVEFORMAT) : _T("")),
 			pKey->GetName(), pKey->GetSize(), (LPCTSTR)pKey->m_Name, (LPCTSTR)finger);
 
+		int uid = pKey->m_Uid;
+
 		for ( ; ; ) {
 			if ( dlg.DoModal() != IDOK )
 				return;
@@ -617,6 +619,9 @@ void CIdkeySelDLg::OnIdkeyExport()
 				MessageBox(CStringLoad(IDE_USEIDKEYFILENAME), NULL, MB_ICONERROR);
 				continue;
 			}
+
+			if ( (pKey = m_pIdKeyTab->GetUid(uid)) == NULL )
+				return;
 
 			if ( pKey->CompPass(dlg.m_PassName) != 0 ) {
 				MessageBox(CStringLoad(IDE_IDKEYPASSERROR), NULL, MB_ICONERROR);
@@ -630,6 +635,9 @@ void CIdkeySelDLg::OnIdkeyExport()
 
 			break;
 		}
+
+		if ( (pKey = m_pIdKeyTab->GetUid(uid)) == NULL )
+			return;
 
 		if ( !pKey->SavePrivateKey(m_ExportStyle, dlg.m_IdkeyFile, dlg.m_PassName) )
 			MessageBox(CStringLoad(IDE_IDKEYSAVEERROR), NULL, MB_ICONERROR);
@@ -781,7 +789,9 @@ void CIdkeySelDLg::OnEditUpdate()
 	dlg.m_Title.LoadString(IDS_IDKEYRENAME);
 	dlg.m_Edit  = pKey->m_Name;
 
-	if ( dlg.DoModal() != IDOK )
+	int uid = pKey->m_Uid;
+
+	if ( dlg.DoModal() != IDOK || (pKey = m_pIdKeyTab->GetUid(uid)) == NULL )
 		return;
 
 	pKey->m_Name = dlg.m_Edit;
@@ -893,9 +903,10 @@ void CIdkeySelDLg::OnIdkeyCakey()
 		return;
 	}
 
+	int uid = pKey->m_Uid;
 	CFileDialog dlg(TRUE, _T(""), _T(""), OFN_HIDEREADONLY, CStringLoad(IDS_FILEDLGALLFILE), this);
 
-	if ( DpiAwareDoModal(dlg) != IDOK )
+	if ( DpiAwareDoModal(dlg) != IDOK || (pKey = m_pIdKeyTab->GetUid(uid)) == NULL )
 		return;
 
 	if ( !pKey->LoadCertPublicKey(dlg.GetPathName()) )
