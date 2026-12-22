@@ -339,9 +339,11 @@ int CIsh::DecodeLine(LPCSTR str, CBuffer &out)
 			vcrc  =  (WORD)*(pos++);		// vcrc[2]
 			vcrc |= ((WORD)*(pos++) << 8);
 
-			while ( m_VolCRCTab.GetSize() <= m_VolSeq )
-				m_VolCRCTab.Add(0);
-			m_VolCRCTab[m_VolSeq - 1] = vcrc;
+			if ( m_VolSeq > 0 ) {
+				while ( m_VolCRCTab.GetSize() <= m_VolSeq )
+					m_VolCRCTab.Add(0);
+				m_VolCRCTab[m_VolSeq - 1] = vcrc;
+			}
 		}
 
 		if ( m_VolSeq > 0 && m_VolSize > 0 && m_IshSize >= m_VolSize ) {

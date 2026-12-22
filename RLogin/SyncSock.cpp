@@ -63,7 +63,12 @@ static UINT ProcThread(LPVOID pParam)
 {
 	CSyncSock *pThis = (CSyncSock *)pParam;
 
-	pThis->OnProc(pThis->m_DoCommand);
+	try {
+		pThis->OnProc(pThis->m_DoCommand);
+	} catch(CException *e) {
+		e->Delete();
+	} catch(LPCTSTR) {		// CBuffer::Get...
+	}
 
 	if ( pThis->m_RecvBuf.GetSize() > 0 ) {
 		pThis->m_pDoc->m_pSock->SyncReceiveBack(pThis->m_RecvBuf.GetPtr(), pThis->m_RecvBuf.GetSize());
