@@ -1483,7 +1483,7 @@ void CFontTab::SetIndex(int mode, CStringIndex &index)
 					IndexRemove(code);
 
 				} else {	// Table or Add
-					if ( index[n][i].GetSize() < 11 )
+					if ( index[n][i].GetSize() < 11 || (int)index[n][i][1] < 0 )
 						continue;
 					code = IndexFind(index[n][i][1], index[n][i][2]);
 					pNode = (CFontNode *)m_Data[code];
@@ -1561,7 +1561,7 @@ int CFontTab::IndexFind(int code, LPCTSTR name, BOOL bNew)
 	CStringBinary *pList;
 	CFontNode *pNode;
 
-	if ( code >= SET_UNICODE || _tcscmp(name, _T("*U")) == 0 )
+	if ( code < 0 || code >= SET_UNICODE || _tcscmp(name, _T("*U")) == 0 )
 		return 0;
 
 	if ( (pList = m_IndexList[code].Find(name)) != NULL && pList->m_Value != (-1) )
@@ -1755,7 +1755,7 @@ void CTextBitMap::SetIndex(int mode, CStringIndex &index)
 		if ( (n = index.Find(_T("Italic"))) >= 0 )
 			m_LogFont.lfItalic = index[n];
 		if ( (n = index.Find(_T("FaceName"))) >= 0 )
-			_tcsncpy(m_LogFont.lfFaceName, index[n], sizeof(m_LogFont.lfFaceName) / sizeof(TCHAR));
+			_tcsncpy_s(m_LogFont.lfFaceName, index[n], _TRUNCATE);
 	}
 }
 
@@ -3326,12 +3326,12 @@ void CTextRam::SetIndex(int mode, CStringIndex &index)
 			m_DefHisMax = index[n];
 		if ( (n = index.Find(_T("FontSize"))) >= 0 )
 			m_DefFontSize = m_FontSize = index[n];
-		if ( (n = index.Find(_T("CharSet"))) >= 0 )
+		if ( (n = index.Find(_T("CharSet"))) >= 0 && (int)index[n] >= EUC_SET && (int)index[n] <= BIG5_SET )
 			m_KanjiMode = index[n];
 
-		if ( (n = index.Find(_T("GL"))) >= 0 )
+		if ( (n = index.Find(_T("GL"))) >= 0 && (int)index[n] >= 0 && (int)index[n] <= 3 )
 			m_BankGL = index[n];
-		if ( (n = index.Find(_T("GR"))) >= 0 )
+		if ( (n = index.Find(_T("GR"))) >= 0 && (int)index[n] >= 0 && (int)index[n] <= 3 )
 			m_BankGR = index[n];
 
 		if ( (n = index.Find(_T("Attribute"))) >= 0 )
