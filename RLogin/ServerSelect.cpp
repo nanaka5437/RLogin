@@ -717,7 +717,7 @@ void CServerSelect::EntryNameCheck(CServerEntry &entry)
 	if ( n > 0 && name[n - 1] == _T(')') ) {
 		n--;
 		while ( n > 0 && name[n - 1] >= _T('0') && name[n - 1] <= _T('9') ) {
-			tmp += name[n - 1];
+			tmp.Insert(0, name[n - 1]);
 			n--;
 		}
 		if ( n > 0 && name[n - 1] == _T('(') ) {
