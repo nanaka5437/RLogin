@@ -164,10 +164,14 @@ void CEnvDlg::OnEditUpdate()
 
 void CEnvDlg::OnEditDelete()
 {
-	int n;
-	if ( (n = m_List.GetSelectMarkData()) < 0 )
-		return;
-	m_Env.m_Array.RemoveAt(n);
+	int n, i;
+
+	// the list may be sorted, so look up the data index of each row
+	for ( i = m_Env.GetSize() - 1 ; i >= 0 ; i-- ) {
+		if ( (n = m_List.GetParamItem(i)) >= 0 && m_List.GetItemState(n, LVIS_SELECTED) != 0 )
+			m_Env.m_Array.RemoveAt(i);
+	}
+
 	InitList();
 }
 
