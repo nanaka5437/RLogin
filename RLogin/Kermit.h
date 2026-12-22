@@ -70,6 +70,7 @@ public:
 		int		Type;
 		int		Seq;
 		int		Len;
+		BOOL	Ack;
 		BYTE	Buf[KMT_PKTMAX];
 	} m_InPkt, *m_OutPkt;
 
@@ -100,6 +101,7 @@ public:
 	int MakePacket(int type, int seq, BYTE *buf, int len);
 	int PktPos(int pos);
 	void SendPacket(int pos);
+	void SendAckAgain(int seq);
 
 	void EncodeChar(int ch);
 	void EncodeInit();

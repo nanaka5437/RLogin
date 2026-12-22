@@ -116,7 +116,7 @@ int	CKermit::ChkSumType3(BYTE *p, int len)
 int CKermit::ReadPacket()
 {
 	int n;
-	int ch, od, pos, sum;
+	int ch, od, pos, sum, chk;
 	BOOL ec = FALSE;
 
 RETRY:
@@ -182,10 +182,12 @@ RETRY:
 	m_Size  = m_InPkt.Len - n;
 	m_pData = m_InPkt.Buf + n;
 
-	if ( m_Size < m_ChkType )
+	chk = (m_InPkt.Buf[3] == 'S' ? 1 : m_ChkType);		// a repeated S packet has always type 1
+
+	if ( m_Size < chk )
 		return KMT_SUMERR;
 
-	switch(m_ChkType) {
+	switch(chk) {
 	case 1:
 		sum = ChkSumType1(m_InPkt.Buf + 1, m_InPkt.Len - 1 - 1);
 		m_Size -= 1;
@@ -335,6 +337,7 @@ int CKermit::MakePacket(int type, int seq, BYTE *buf, int len)
 
 	m_OutPkt[m_PktPos].Type = type;
 	m_OutPkt[m_PktPos].Seq  = seq;
+	m_OutPkt[m_PktPos].Ack  = FALSE;
 	m_OutPkt[m_PktPos].Len  = (int)(p - m_OutPkt[m_PktPos].Buf);
 
 	return m_PktPos;
@@ -359,6 +362,20 @@ void CKermit::SendPacket(int pos)
 
 	DebugMsg("Kermit %d Send: %c(%d)", m_OutPkt[pos].Seq, m_OutPkt[pos].Type, m_OutPkt[pos].Len);
 	DebugDump(m_OutPkt[pos].Buf, m_OutPkt[pos].Len < 16 ? m_OutPkt[pos].Len : 16);
+}
+void CKermit::SendAckAgain(int seq)
+{
+	int n, pos;
+
+	for ( n = 0 ; n < KMT_PKTQUE ; n++ ) {
+		pos = PktPos(m_PktPos - n);
+		if ( m_OutPkt[pos].Len > 0 && m_OutPkt[pos].Type == 'Y' && m_OutPkt[pos].Seq == seq ) {
+			SendPacket(pos);
+			return;
+		}
+	}
+
+	SendPacket(MakePacket('Y', seq, (BYTE *)"", 0));
 }
 void CKermit::EncodeChar(int ch)
 {
@@ -724,6 +741,7 @@ void CKermit::DownLoad()
 	int n;
 	int retry = 0;
 	int stat = 0;
+	int nakSeq = (-1);
 	FILE *fp = NULL;
 
 	Init();
@@ -751,6 +769,16 @@ void CKermit::DownLoad()
 		}
 
 		retry = 0;
+
+		if ( stat > 0 && n != 'N' && n != 'Y' && m_InPkt.Seq != m_RecvSeq ) {
+			if ( ((m_RecvSeq - m_InPkt.Seq) & 63) <= KMT_PKTQUE )	// already received, the acknowledge was late or lost
+				SendAckAgain(m_InPkt.Seq);
+			else if ( nakSeq != m_RecvSeq ) {						// a packet before this one is missing
+				nakSeq = m_RecvSeq;
+				SendStr('N', "");
+			}
+			continue;
+		}
 
 		switch(stat) {
 		case 0:
@@ -836,20 +864,13 @@ void CKermit::DownLoad()
 					_tutime(m_PathName, &utm);
 				}
 			} else if ( n == 'D' ) {	/* Receive Data packet */
-				if ( m_InPkt.Seq == m_RecvSeq ) {
-					SendStr('Y', "");
-					m_RecvSeq = m_SendSeq = IncSeq(m_SendSeq);
+				SendStr('Y', "");
+				m_RecvSeq = m_SendSeq = IncSeq(m_SendSeq);
 
-					DecodePacket();
-					WriteFileFromHost((char *)m_Work.GetPtr(), m_Work.GetSize(), fp);
-					m_TranSize += m_Work.GetSize();
-					UpDownStat(m_TranSize);
-
-				} else {
-					CStringA msg;
-					msg.Format("Recv D %d ? %d\r\n", m_InPkt.Seq, m_RecvSeq);
-					UpDownMessage(msg);
-				}
+				DecodePacket();
+				WriteFileFromHost((char *)m_Work.GetPtr(), m_Work.GetSize(), fp);
+				m_TranSize += m_Work.GetSize();
+				UpDownStat(m_TranSize);
 
 			} else if ( n == 'N' ) {	/* Receive NAK packet */
 				SendEchoBuffer("Receive NAK\r\n", 12);
@@ -902,10 +923,15 @@ void CKermit::UpLoad(BOOL ascii)
 					Bufferd_Clear();
 					goto ENDOF;
 				}
-				for ( i = m_PktCnt - 1 ; i >= 0 ; i-- )
-					SendPacket(m_PktPos - i);
+				for ( i = m_PktCnt - 1 ; i >= 0 ; i-- ) {
+					if ( !m_OutPkt[PktPos(m_PktPos - i)].Ack )
+						SendPacket(m_PktPos - i);
+				}
 				windSize = 1;
 				continue;
+			} else if ( n == 'N' && stat != 0 && m_PktCnt == 1 && m_InPkt.Seq == m_SendSeq ) {
+				retry = 0;			// NAK of the next packet, the last one has arrived
+				m_PktCnt = 0;
 			} else if ( n == 'N' ) {
 				if ( ++retry > (m_PktCnt + 4) ) {
 					SendStr('E', "Retry Nack Over");
@@ -930,18 +956,21 @@ void CKermit::UpLoad(BOOL ascii)
 				continue;
 			} else if ( n == 'Y' ) {
 				for ( i = 0 ; i < m_PktCnt ; i++ ) {
-					if ( m_InPkt.Seq == m_OutPkt[PktPos(m_PktPos - m_PktCnt + 1 + i)].Seq )
+					c = PktPos(m_PktPos - m_PktCnt + 1 + i);
+					if ( m_InPkt.Seq == m_OutPkt[c].Seq )
 						break;
 				}
-				if ( i >= m_PktCnt ) {
-					SendStr('E', "SeqNum Error");
-					Bufferd_Clear();
-					goto ENDOF;
-				}
+				if ( i >= m_PktCnt || m_OutPkt[c].Ack )
+					continue;		// repeated acknowledge
+
 				retry = 0;
-				m_PktCnt -= (i + 1);
+				m_OutPkt[c].Ack = TRUE;
+				while ( m_PktCnt > 0 && m_OutPkt[PktPos(m_PktPos - m_PktCnt + 1)].Ack )
+					m_PktCnt--;
 				if ( windSize < m_WindMax )
 					windSize++;
+				if ( m_PktCnt >= (stat == 3 ? windSize : 1) )
+					continue;
 			} else {
 				SendStr('E', "Unkown packet Error");
 				Bufferd_Clear();
@@ -963,6 +992,18 @@ void CKermit::UpLoad(BOOL ascii)
 					_tstati64(m_PathName, &st) || (st.st_mode & _S_IFMT) != _S_IFREG ||
 					(fp = FileOpen(m_PathName, "rb", ascii)) == NULL )
 				goto SENDEOT;
+
+			// repeated while the file dialog was open (5 = shortest packet)
+			while ( Bufferd_ReceiveSize() >= 5 ) {
+				if ( (n = ReadPacket()) == KMT_CANCEL ) {
+					SendStr('E', "Cancel");
+					Bufferd_Clear();
+					goto ENDOF;
+				} else if ( n == 'E' ) {
+					Bufferd_Clear();
+					goto ENDOF;
+				}
+			}
 
 			m_AttrFlag = KMT_ATTR_TIME | KMT_ATTR_MODE | KMT_ATTR_SIZE | KMT_ATTR_TYPE;
 			m_FileType = ascii;
