@@ -3037,7 +3037,7 @@ BOOL CRLoginApp::WritePrivateProfileExtension(LPCTSTR lpszSection, LPCTSTR lpszE
 	for ( num = 1 ; len > 0 ; len -= n ) {
 		if ( (n = len) > 0xFFFF )
 			n = 0xFFFF;
-		memcpy(tmp, lpszValue, n);
+		memcpy(tmp, lpszValue, (size_t)n * sizeof(TCHAR));
 		tmp[n] = _T('\0');
 
 		entry.Format(_T("%s_#%d"), lpszEntry, num++);
@@ -3498,7 +3498,7 @@ void CRLoginApp::GetProfileKeys(LPCTSTR lpszSection, CStringArrayExt &stra)
 #ifdef	USE_PRIPROEXT
 			else if ( key.Right(5).Compare(_T("_#NUM")) == 0 )
 				key.Delete(key.GetLength() - 5, 5);
-			else if ( (s = (TCHAR *)_tcsrchr(key, _T('_'))) != NULL && s != NULL && *(s++) == _T('#') && IsDigits(s) )
+			else if ( (s = (TCHAR *)_tcsrchr(key, _T('_'))) != NULL && s[1] == _T('#') && IsDigits(s + 2) )
 				key.Empty();
 #endif
 			if ( !key.IsEmpty() )
