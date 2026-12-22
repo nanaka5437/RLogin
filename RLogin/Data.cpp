@@ -6452,16 +6452,16 @@ void CServerEntry::DiffIndex(CServerEntry &orig, CStringIndex &index)
 	if ( m_ProxyHostProvs.Compare(orig.m_ProxyHostProvs) != 0 )
 		index[_T("Proxy")][_T("Host")] = m_ProxyHostProvs;
 
-	if ( m_ProxyPort.Compare(orig.m_ProxyPort) != 0 )
+	if ( m_ProxyPortProvs.Compare(orig.m_ProxyPortProvs) != 0 )
 		index[_T("Proxy")][_T("Port")] = m_ProxyPortProvs;
 
 	if ( m_ProxyUserProvs.Compare(orig.m_ProxyUserProvs) != 0 )
 		index[_T("Proxy")][_T("User")] = m_ProxyUserProvs;
 
 	if ( m_ProxyPassProvs.Compare(orig.m_ProxyPassProvs) != 0 ) {
-		pass.Format(_T("TEST%s"), (LPCTSTR)m_PassNameProvs);
+		pass.Format(_T("TEST%s"), (LPCTSTR)m_ProxyPassProvs);
 		key.EncryptStr(str, pass);
-		index[_T("Pass")]  = str;
+		index[_T("Proxy")][_T("Pass")] = str;
 	}
 
 	if ( m_ProxyCmd.Compare(orig.m_ProxyCmd) != 0 )

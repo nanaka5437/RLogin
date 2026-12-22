@@ -3446,7 +3446,8 @@ void CTextRam::SetIndex(int mode, CStringIndex &index)
 			InitModKeyTab();
 		}
 
-		m_ProcTab.SetIndex(mode, index[_T("ProcTable")]);
+		if ( (n = index.Find(_T("ProcTable"))) >= 0 )
+			m_ProcTab.SetIndex(mode, index[n]);
 
 		if ( (n = index.Find(_T("MetaKeys"))) >= 0 ) {
 			memset(m_MetaKeys, 0, sizeof(m_MetaKeys));
