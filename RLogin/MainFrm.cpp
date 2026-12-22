@@ -2098,7 +2098,7 @@ void CMainFrame::WakeUpSleep()
 void CMainFrame::SetIconStyle()
 {
 	if ( m_IconShow ) {
-		ShowWindow(SW_RESTORE);
+		ShowWindow(IsIconic() ? SW_RESTORE : SW_SHOW);
 		Shell_NotifyIcon(NIM_DELETE, &m_IconData);
 		m_IconShow = FALSE;
 		return;
@@ -2984,7 +2984,7 @@ LRESULT CMainFrame::OnIConMsg(WPARAM wParam, LPARAM lParam)
 {
 	switch(lParam) {
 	case WM_LBUTTONDBLCLK:
-		ShowWindow(SW_RESTORE);
+		ShowWindow(IsIconic() ? SW_RESTORE : SW_SHOW);
 		Shell_NotifyIcon(NIM_DELETE, &m_IconData);
 		m_IconShow = FALSE;
 		break;
@@ -3183,6 +3183,11 @@ void CMainFrame::OnDestroy()
 
 	} else if ( ExRemoveClipboardFormatListener != NULL )
 		ExRemoveClipboardFormatListener(m_hWnd);
+
+	if ( m_IconShow ) {
+		Shell_NotifyIcon(NIM_DELETE, &m_IconData);
+		m_IconShow = FALSE;
+	}
 
 	theApp.EmojiImageFinish();
 
