@@ -5435,6 +5435,7 @@ RETRYAUTH:
 
 int Cssh::SSH2MsgChannelOpen(CBuffer *bp)
 {
+	DWORD packs;
 	int i, id;
 	CBuffer tmp;
 	CStringA type, mbs;
@@ -5452,7 +5453,8 @@ int Cssh::SSH2MsgChannelOpen(CBuffer *bp)
 	pChan->m_TypeName    = type;
 	pChan->m_RemoteID    = id;
 	pChan->m_RemoteComs  = (DWORD)bp->Get32Bit();
-	pChan->m_RemotePacks = (int)min((DWORD)bp->Get32Bit(), (DWORD)CHAN_SES_PACKET_DEFAULT);
+	packs = (DWORD)bp->Get32Bit();		// not inside of the min macro
+	pChan->m_RemotePacks = (int)min(packs, (DWORD)CHAN_SES_PACKET_DEFAULT);
 	pChan->m_LocalComs   = 0;
 
 	// RFC9987	Secure Shell (SSH) Agent Protocol
@@ -5578,6 +5580,7 @@ FAILURE:
 }
 int Cssh::SSH2MsgChannelOpenReply(CBuffer *bp, int type)
 {
+	DWORD packs;
 	int id = bp->Get32Bit();
 	CFifoChannel *pChan;
 
@@ -5613,7 +5616,8 @@ int Cssh::SSH2MsgChannelOpenReply(CBuffer *bp, int type)
 	pChan->m_Status     |= CHAN_OPEN_REMOTE;
 	pChan->m_RemoteID    = bp->Get32Bit();
 	pChan->m_RemoteComs  = (DWORD)bp->Get32Bit();
-	pChan->m_RemotePacks = (int)min((DWORD)bp->Get32Bit(), (DWORD)CHAN_SES_PACKET_DEFAULT);
+	packs = (DWORD)bp->Get32Bit();		// not inside of the min macro
+	pChan->m_RemotePacks = (int)min(packs, (DWORD)CHAN_SES_PACKET_DEFAULT);
 
 	switch(pChan->m_Type) {
 	case SSHFT_NONE:
