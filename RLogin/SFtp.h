@@ -274,7 +274,8 @@ public:
 // クラスデータ
 public:
 	class CChannel *m_pChan;
-	class Cssh *m_pSSh;
+	class Cssh *m_pSSh;			// NULL after the connection is lost
+	CString m_HostName;
 	int m_VerId;
 	DWORD m_SeqId;
 	CString m_LocalCurDir;

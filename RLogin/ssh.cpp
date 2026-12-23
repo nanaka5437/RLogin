@@ -2868,6 +2868,7 @@ void Cssh::OpenSFtpChannel()
 	pChan->m_pFifoBase = new CFifoSftp(m_pDocument, this, new CSFtp(NULL));
 
 	((CFifoSftp *)pChan->m_pFifoBase)->m_pSFtp->m_pSSh = this;
+	((CFifoSftp *)pChan->m_pFifoBase)->m_pSFtp->m_HostName = m_HostName;
 	((CFifoSftp *)pChan->m_pFifoBase)->m_pSFtp->m_pFifoSftp = pChan->m_pFifoBase;
 	((CFifoSftp *)pChan->m_pFifoBase)->m_pSFtp->m_HostKanjiSet = m_pDocument->m_TextRam.m_SendCharSet[m_pDocument->m_TextRam.m_KanjiMode];
 	((CFifoSftp *)pChan->m_pFifoBase)->m_pSFtp->Create(IDD_SFTPDLG, CWnd::GetDesktopWindow());
