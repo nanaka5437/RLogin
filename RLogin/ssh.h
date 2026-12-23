@@ -501,6 +501,14 @@ public:
 #define	CHAN_CLOSE_LOCAL		3
 #define	CHAN_CLOSE_REMOTE		4
 
+// CFifoChannel::m_Stage of a channel with IsHalfClose()
+#define	CHAN_HALF_ENDLOCAL		001			// socket has no more data
+#define	CHAN_HALF_ENDREMOTE		002			// have SSH2_MSG_CHANNEL_EOF
+#define	CHAN_HALF_CLOSELOCAL	004			// socket is closed
+#define	CHAN_HALF_CLOSEREMOTE	010			// have SSH2_MSG_CHANNEL_CLOSE
+#define	CHAN_HALF_SENTEOF		020
+#define	CHAN_HALF_SENTCLOSE		040
+
 #define	SSHFT_NONE				0
 #define	SSHFT_STDIO				1
 #define	SSHFT_SFTP				2
@@ -699,6 +707,10 @@ public:
 
 	BOOL m_bHaveClose;
 	BOOL m_bClosed;
+
+	// Forwarded sockets, the end of one direction does not close the other one
+	BOOL IsHalfClose() { return (m_Type == SSHFT_REMOTE_SOCKS || m_Type == SSHFT_SOCKET_LOCAL || m_Type == SSHFT_SOCKET_REMOTE ? TRUE : FALSE); }
+
 	CFifoBase *m_pFifoBase;
 
 	void *m_pParam;
@@ -1030,6 +1042,7 @@ public:
 	BOOL ChannelCreate(int id, LPCTSTR lpszHostAddress, UINT nHostPort, LPCTSTR lpszRemoteAddress, UINT nRemotePort);
 	BOOL ChannelOpen(int id, LPCTSTR lpszHostAddress, UINT nHostPort, DWORD TimeOut);
 	void ChannelClose(int id, int nStat = 0);
+	BOOL ChannelHalfClose(int id, int nStat);
 	void ChannelPolling(int id);
 	void ChannelAccept(int id, SOCKET socket);
 	void SocksResult(class CFifoSocks *pFifoSocks);

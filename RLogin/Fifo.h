@@ -429,6 +429,7 @@ public:
 	int m_nFamily;
 	int m_nSocketType;
 	int m_TimeOut;
+	BOOL m_bHalfClose;		// the end of one direction does not close the other one
 
 public:
 	CFifoSocket(class CRLoginDoc *pDoc, class CExtSocket *pSock);
