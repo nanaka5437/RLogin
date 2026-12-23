@@ -1929,9 +1929,20 @@ static UINT FifoSocketOpenWorker(LPVOID pParam)
 
 	return 0;
 }
+void CFifoSocket::SendOpenReply(BOOL bConnect)
+{
+	CBuffer *bp = &(m_OpenReply[bConnect ? 1 : 0]);
+
+	if ( bp->GetSize() > 0 )
+		Write(FIFO_STDOUT, bp->GetPtr(), bp->GetSize());
+
+	m_OpenReply[0].Clear();
+	m_OpenReply[1].Clear();
+}
 void CFifoSocket::ThreadEnd()
 {
 	if ( !m_bAbort ) {
+		SendOpenReply(FALSE);		// only if never connected
 		SendFdEvents(FIFO_STDOUT, FD_CLOSE, (void *)(UINT_PTR)m_nLastError);
 		Write(FIFO_STDOUT, NULL, 0);
 	}
@@ -2139,8 +2150,10 @@ BOOL CFifoSocket::AddInfoOpen()
 				::closesocket(m_hSocket);
 				continue;
 			}
-		} else
+		} else {
 			SendFdEvents(FIFO_STDOUT, FD_CONNECT, NULL);
+			SendOpenReply(TRUE);
+		}
 
 		// socket open success
 		m_nLastError = 0;
@@ -2351,8 +2364,10 @@ BOOL CFifoSocket::SocketLoop()
 				if ( NetworkEvents.iErrorCode[FD_CONNECT_BIT] != 0 ) {
 					m_nLastError = NetworkEvents.iErrorCode[FD_CONNECT_BIT];
 					return FALSE;
-				}  else
+				}  else {
 					SendFdEvents(FIFO_STDOUT, FD_CONNECT, NULL);
+					SendOpenReply(TRUE);
+				}
 			}
 
 			if ( (NetworkEvents.lNetworkEvents & FD_CLOSE) != 0 ) {

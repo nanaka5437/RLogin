@@ -147,6 +147,40 @@ CFifoSocks::CFifoSocks(class CRLoginDoc *pDoc, class CExtSocket *pSock, class CF
 	m_RetCode = 0;
 	m_HostName.Empty();
 	m_HostPort = 0;
+	m_Version = 0;
+}
+void CFifoSocks::MakeReply(CBuffer *bp, int version, int port, int code)
+{
+	LPCSTR p = "";
+
+	bp->Clear();
+
+	switch(version) {
+	case 4:
+		bp->Put8Bit(0);
+		bp->Put8Bit(code == 0 ? 90 : 91);
+		bp->Put16Bit(0);
+		bp->Put32Bit(INADDR_ANY);
+		break;
+	case 5:
+		bp->Put8Bit(0x05);
+		bp->Put8Bit(code);
+		bp->Put8Bit(0x00);
+		bp->Put8Bit(0x01);	// SOCKS5_IPV4
+		bp->Put32Bit(INADDR_ANY);
+		bp->Put16Bit(port);
+		break;
+	case 'C':
+		p = (code == 0 ? "HTTP/1.1 200 OK\r\n\r\n" : "HTTP/1.1 502 Bad Gateway\r\n\r\n");
+		break;
+	case 'G':		// the server answers
+		if ( code != 0 )
+			p = "HTTP/1.1 502 Bad Gateway\r\n\r\n";
+		break;
+	}
+
+	if ( *p != '\0' )
+		bp->Apend((LPBYTE)p, (int)strlen(p));
 }
 void CFifoSocks::OnLinked(int nFd, BOOL bMid)
 {
@@ -262,13 +296,7 @@ void CFifoSocks::DecodeSocks()
 		}
 		m_HostPort = ntohs(s4_req.dest_port);
 
-		tmp.Clear();
-		tmp.Put8Bit(0);
-		tmp.Put8Bit(90);
-		tmp.Put16Bit(0);
-		tmp.Put32Bit(INADDR_ANY);
-		Write(m_wFd, tmp.GetPtr(), tmp.GetSize());
-
+		m_Version = 4;		// see Cssh::SocksReply
 		m_RetCode = 1;
 
 	} else if (s4_req.version == 5 ) {		// Socks ver5
@@ -332,15 +360,7 @@ void CFifoSocks::DecodeSocks()
 		} else
 			return;
 
-		tmp.Clear();
-		tmp.Put8Bit(0x05);
-		tmp.Put8Bit(0x00);	// SOCKS5_SUCCESS
-		tmp.Put8Bit(0x00);
-		tmp.Put8Bit(0x01);	// SOCKS5_IPV4
-		tmp.Put32Bit(INADDR_ANY);
-		tmp.Put16Bit(m_HostPort);
-		Write(m_wFd, tmp.GetPtr(), tmp.GetSize());
-
+		m_Version = 5;
 		m_RetCode = 1;
 
 	} else if ( s4_req.version == 'C' && s4_req.command == 'O' ) {	// https CONNECT
@@ -393,7 +413,7 @@ void CFifoSocks::DecodeSocks()
 			Write(m_wFd, (LPBYTE)"HTTP/1.1 502 Bad Gateway\r\n\r\n", 28);
 			m_RetCode = 0;
 		} else {
-			Write(m_wFd, (LPBYTE)"HTTP/1.1 200 OK\r\n\r\n", 19);
+			m_Version = 'C';
 			m_RetCode = 1;
 		}
 
@@ -453,6 +473,7 @@ void CFifoSocks::DecodeSocks()
 			m_RetCode = 0;
 		} else {
 			RecvBaek(m_rFd, tmp.GetPtr(), tmp.GetSize());
+			m_Version = 'G';
 			m_RetCode = 1;
 		}
 

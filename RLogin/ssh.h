@@ -586,6 +586,9 @@ public:
 	int m_RetCode;
 	CStringA m_HostName;
 	int m_HostPort;
+	int m_Version;			// 4, 5, 'C' = http CONNECT, 'G' = http GET ...
+
+	static void MakeReply(CBuffer *bp, int version, int port, int code);	// code is a SOCKS5 reply, 0 = success
 
 public:
 	CFifoSocks(class CRLoginDoc *pDoc, class CExtSocket *pSock, class CFifoChannel *pChan);
@@ -707,6 +710,9 @@ public:
 
 	BOOL m_bHaveClose;
 	BOOL m_bClosed;
+	BOOL m_bOpenFail;		// error answer is sent, delete when the socket is closed
+	int m_SocksVer;			// CFifoSocks::m_Version, the client waits for an answer
+	int m_SocksPort;
 
 	// Forwarded sockets, the end of one direction does not close the other one
 	BOOL IsHalfClose() { return (m_Type == SSHFT_REMOTE_SOCKS || m_Type == SSHFT_SOCKET_LOCAL || m_Type == SSHFT_SOCKET_REMOTE ? TRUE : FALSE); }
@@ -1047,6 +1053,7 @@ public:
 	void ChannelPolling(int id);
 	void ChannelAccept(int id, SOCKET socket);
 	void SocksResult(class CFifoSocks *pFifoSocks);
+	void SocksReply(int id, int code);
 
 	void PortForward(BOOL bReset);
 	void CancelPortForward(BOOL bClose);

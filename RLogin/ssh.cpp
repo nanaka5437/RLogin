@@ -162,6 +162,9 @@ CFifoChannel::CFifoChannel()
 	m_Type = 0;
 	m_Status = 0;
 	m_Stage = 0;
+	m_bOpenFail = FALSE;
+	m_SocksVer = 0;
+	m_SocksPort = 0;
 
 	m_RemoteID = (-1);
 	m_LocalID = (-1);
@@ -2536,7 +2539,9 @@ void Cssh::ChannelCheck(int nFd, int fdEvent, void *pParam)
 					}
 				}
 				ChannelClose(id);
-			} else if ( (pChan->m_Status & CHAN_OPEN_LOCAL) == 0 )
+			} else if ( pChan->m_bOpenFail )
+				ChannelClose(id);
+			else if ( (pChan->m_Status & CHAN_OPEN_LOCAL) == 0 )
 				SendMsgChannelOpenFailure(id);
 			else if ( (pChan->m_Status & CHAN_OPEN_REMOTE) != 0 )
 				ChannelClose(id, CHAN_CLOSE_LOCAL);
@@ -2667,6 +2672,18 @@ void Cssh::ChannelAccept(int id, SOCKET socket)
 			pFifoSocks->Abort();
 	}
 }
+void Cssh::SocksReply(int id, int code)
+{
+	// Local proxy, the channel is open or has failed
+	CFifoChannel *pChan = GetFifoChannel(id);
+	CBuffer tmp;
+
+	CFifoSocks::MakeReply(&tmp, pChan->m_SocksVer, pChan->m_SocksPort, code);
+	pChan->m_SocksVer = 0;
+
+	if ( !pChan->m_bClosed && tmp.GetSize() > 0 )
+		m_pFifoMid->Write(IdToFdOut(id), tmp.GetPtr(), tmp.GetSize());
+}
 void Cssh::SocksResult(class CFifoSocks *pFifoSocks)
 {
 	CFifoChannel *pChan = GetFifoChannel(pFifoSocks->m_ChanId);
@@ -2684,6 +2701,8 @@ void Cssh::SocksResult(class CFifoSocks *pFifoSocks)
 
 			pFifoSocket->m_TimeOut = pChan->m_TimeOut;
 			pFifoSocket->m_bHalfClose = pChan->IsHalfClose();
+			CFifoSocks::MakeReply(&(pFifoSocket->m_OpenReply[0]), pFifoSocks->m_Version, pFifoSocks->m_HostPort, 5);
+			CFifoSocks::MakeReply(&(pFifoSocket->m_OpenReply[1]), pFifoSocks->m_Version, pFifoSocks->m_HostPort, 0);
 
 			pChan->m_rHost = LocalStr(pFifoSocks->m_HostName);
 			pChan->m_rPort = pFifoSocks->m_HostPort;
@@ -2719,6 +2738,8 @@ void Cssh::SocksResult(class CFifoSocks *pFifoSocks)
 		} else {
 			host[0] = LocalStr(pFifoSocks->m_HostName);
 			host[1] = pChan->m_lHost;
+			pChan->m_SocksVer = pFifoSocks->m_Version;
+			pChan->m_SocksPort = pFifoSocks->m_HostPort;
 			SendMsgChannelOpen(pChan->m_LocalID, "direct-tcpip", host[0], pFifoSocks->m_HostPort, host[1], pChan->m_lPort);
 
 			CFifoBase::UnLink(pFifoSocks, FIFO_STDIN, TRUE);
@@ -5571,6 +5592,19 @@ int Cssh::SSH2MsgChannelOpenReply(CBuffer *bp, int type)
 		if ( pChan->m_Type == SSHFT_NONE )
 			host.Format(_T("%s:%d -> %s:%d "), (LPCTSTR)pChan->m_lHost, pChan->m_lPort, (LPCTSTR)pChan->m_rHost, pChan->m_rPort);
 		LogIt(_T("Open Failure #%d(%d) %s%d:%s"), id, pChan->m_Type, host, ec, LocalStr(msg));
+
+		if ( pChan->m_SocksVer != 0 && !pChan->m_bClosed ) {
+			// Tell the proxy client, FD_CLOSE of the socket deletes the channel
+			int len;
+			SocksReply(id, ec == SSH2_OPEN_ADMINISTRATIVELY_PROHIBITED ? 2 : (ec == SSH2_OPEN_CONNECT_FAILED ? 5 : 1));
+			pChan->m_bOpenFail = TRUE;
+			m_pFifoMid->SendFdEvents(IdToFdOut(id), FD_CLOSE, NULL);
+			m_pFifoMid->Read(IdToFdIn(id), NULL, 0);
+			if ( (len = m_pFifoMid->GetDataSize(IdToFdIn(id))) > 0 )
+				m_pFifoMid->Consume(IdToFdIn(id), len);
+			return 0;
+		}
+
 		ChannelClose(id);
 		return (id == FdToId(FIFO_EXTIN) ? (-1) : 0);
 	}
@@ -5611,6 +5645,8 @@ int Cssh::SSH2MsgChannelOpenReply(CBuffer *bp, int type)
 	case SSHFT_SOCKET_LOCAL:
 	case SSHFT_SOCKET_REMOTE:
 		LogIt(_T("Connect #%d %s:%d -> %s:%d"), id, pChan->m_lHost, pChan->m_lPort, pChan->m_rHost, pChan->m_rPort);
+		if ( pChan->m_SocksVer != 0 )
+			SocksReply(id, 0);
 		ChannelCheck(IdToFdOut(id), FD_CONNECT, NULL);
 		break;
 	case SSHFT_TUNNEL_SOCKET:
