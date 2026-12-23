@@ -3034,12 +3034,12 @@ void CSFtp::SetLocalCwdHis(LPCTSTR cwd)
 
 	pos = m_LocalCwdHis.GetHeadPosition();
 	for ( n = 0 ; n < 10 && pos != NULL ; n++ ) {
-		tmp.Format(_T("LoCurDir_%s_%d"), (LPCTSTR)m_pSSh->m_HostName, n);
+		tmp.Format(_T("LoCurDir_%s_%d"), (LPCTSTR)m_HostName, n);
 		AfxGetApp()->WriteProfileString(_T("CSFtp"), tmp, m_LocalCwdHis.GetNext(pos));
 	}
 
 	for ( ; n < 10 ; n++ ) {
-		tmp.Format(_T("LoCurDir_%s_%d"), (LPCTSTR)m_pSSh->m_HostName, n);
+		tmp.Format(_T("LoCurDir_%s_%d"), (LPCTSTR)m_HostName, n);
 		((CRLoginApp *)AfxGetApp())->DelProfileEntry(_T("CSFtp"), tmp);
 	}
 }
@@ -3054,12 +3054,12 @@ void CSFtp::DelLocalCwdHis(LPCTSTR cwd)
 
 	pos = m_LocalCwdHis.GetHeadPosition();
 	for ( n = 0 ; n < 10 && pos != NULL ; n++ ) {
-		tmp.Format(_T("LoCurDir_%s_%d"), (LPCTSTR)m_pSSh->m_HostName, n);
+		tmp.Format(_T("LoCurDir_%s_%d"), (LPCTSTR)m_HostName, n);
 		AfxGetApp()->WriteProfileString(_T("CSFtp"), tmp, m_LocalCwdHis.GetNext(pos));
 	}
 
 	for ( ; n < 10 ; n++ ) {
-		tmp.Format(_T("LoCurDir_%s_%d"), (LPCTSTR)m_pSSh->m_HostName, n);
+		tmp.Format(_T("LoCurDir_%s_%d"), (LPCTSTR)m_HostName, n);
 		((CRLoginApp *)AfxGetApp())->DelProfileEntry(_T("CSFtp"), tmp);
 	}
 }
@@ -3075,7 +3075,7 @@ void CSFtp::SetRemoteCwdHis(LPCTSTR cwd)
 
 	pos = m_RemoteCwdHis.GetHeadPosition();
 	for ( n = 0 ; n < 10 && pos != NULL ; n++ ) {
-		tmp.Format(_T("ReCurDir_%s_%d"), (LPCTSTR)m_pSSh->m_HostName, n);
+		tmp.Format(_T("ReCurDir_%s_%d"), (LPCTSTR)m_HostName, n);
 		AfxGetApp()->WriteProfileString(_T("CSFtp"), tmp, m_RemoteCwdHis.GetNext(pos));
 	}
 }
@@ -3090,12 +3090,12 @@ void CSFtp::DelRemoteCwdHis(LPCTSTR cwd)
 
 	pos = m_RemoteCwdHis.GetHeadPosition();
 	for ( n = 0 ; n < 10 && pos != NULL ; n++ ) {
-		tmp.Format(_T("ReCurDir_%s_%d"), (LPCTSTR)m_pSSh->m_HostName, n);
+		tmp.Format(_T("ReCurDir_%s_%d"), (LPCTSTR)m_HostName, n);
 		AfxGetApp()->WriteProfileString(_T("CSFtp"), tmp, m_RemoteCwdHis.GetNext(pos));
 	}
 
 	for ( ; n < 10 ; n++ ) {
-		tmp.Format(_T("ReCurDir_%s_%d"), (LPCTSTR)m_pSSh->m_HostName, n);
+		tmp.Format(_T("ReCurDir_%s_%d"), (LPCTSTR)m_HostName, n);
 		((CRLoginApp *)AfxGetApp())->DelProfileEntry(_T("CSFtp"), tmp);
 	}
 }
@@ -3168,7 +3168,7 @@ void CSFtp::ListSort(int num, int item)
 				m_LocalSortItem = item;
 		}
 		m_LocalList.SortItems(ListCompareFunc, (LPARAM)this);
-		tmp.Format(_T("LocalSort_%s"), (LPCTSTR)m_pSSh->m_HostName);
+		tmp.Format(_T("LocalSort_%s"), (LPCTSTR)m_HostName);
 		AfxGetApp()->WriteProfileInt(_T("CSFtp"), tmp, m_LocalSortItem);
 		break;
 	case 1:			// m_RemoteNode
@@ -3179,7 +3179,7 @@ void CSFtp::ListSort(int num, int item)
 				m_RemoteSortItem = item;
 		}
 		m_RemoteList.SortItems(ListCompareFunc, (LPARAM)this);
-		tmp.Format(_T("RemoteSort_%s"), (LPCTSTR)m_pSSh->m_HostName);
+		tmp.Format(_T("RemoteSort_%s"), (LPCTSTR)m_HostName);
 		AfxGetApp()->WriteProfileInt(_T("CSFtp"), tmp, m_RemoteSortItem);
 		break;
 	}
@@ -3198,9 +3198,9 @@ void CSFtp::SetUpDownCount(int count)
 	m_UpDownStat[0].EnableWindow(m_UpDownCount > 0);
 
 	if ( m_UpDownCount > 0 )
-		tmp.Format(_T("SFtp(%d) - %s"), m_UpDownCount, (LPCTSTR)m_pSSh->m_pDocument->GetTitle());
+		tmp.Format(_T("SFtp(%d) - %s"), m_UpDownCount, (LPCTSTR)(m_pSSh != NULL ? m_pSSh->m_pDocument->GetTitle() : m_HostName));
 	else {
-		tmp.Format(_T("SFtp - %s"), (LPCTSTR)m_pSSh->m_pDocument->GetTitle());
+		tmp.Format(_T("SFtp - %s"), (LPCTSTR)(m_pSSh != NULL ? m_pSSh->m_pDocument->GetTitle() : m_HostName));
 		m_TotalSize = m_TotalPos = 0;
 		m_UpDownDone = 0;
 	}
@@ -3689,13 +3689,13 @@ BOOL CSFtp::OnInitDialog()
 	m_RemoteCwd.m_pSFtp = this;
 
 	for ( n = 1 ; n < 10 ; n++ ) {
-		tmp.Format(_T("LoCurDir_%s_%d"), (LPCTSTR)m_pSSh->m_HostName, n);
+		tmp.Format(_T("LoCurDir_%s_%d"), (LPCTSTR)m_HostName, n);
 		tmp = AfxGetApp()->GetProfileString(_T("CSFtp"), tmp, _T(""));
 		if ( !tmp.IsEmpty() && m_LocalCwd.FindStringExact((-1), tmp) == CB_ERR ) {
 			m_LocalCwdHis.AddTail(tmp);
 			m_LocalCwd.AddString(tmp);
 		}
-		tmp.Format(_T("ReCurDir_%s_%d"), (LPCTSTR)m_pSSh->m_HostName, n);
+		tmp.Format(_T("ReCurDir_%s_%d"), (LPCTSTR)m_HostName, n);
 		tmp = AfxGetApp()->GetProfileString(_T("CSFtp"), tmp, _T(""));
 		if ( !tmp.IsEmpty() && m_RemoteCwd.FindStringExact((-1), tmp) == CB_ERR ) {
 			m_RemoteCwdHis.AddTail(tmp);
@@ -3703,12 +3703,12 @@ BOOL CSFtp::OnInitDialog()
 		}
 	}
 
-	tmp.Format(_T("LocalSort_%s"), (LPCTSTR)m_pSSh->m_HostName);
+	tmp.Format(_T("LocalSort_%s"), (LPCTSTR)m_HostName);
 	m_LocalSortItem  = AfxGetApp()->GetProfileInt(_T("CSFtp"), tmp, 0);
-	tmp.Format(_T("RemoteSort_%s"), (LPCTSTR)m_pSSh->m_HostName);
+	tmp.Format(_T("RemoteSort_%s"), (LPCTSTR)m_HostName);
 	m_RemoteSortItem = AfxGetApp()->GetProfileInt(_T("CSFtp"), tmp, 0);
 
-	tmp.Format(_T("LoCurDir_%s_%d"), (LPCTSTR)m_pSSh->m_HostName, 0);
+	tmp.Format(_T("LoCurDir_%s_%d"), (LPCTSTR)m_HostName, 0);
 	work  = ::AfxGetApp()->GetProfileString(_T("CSFtp"), tmp, _T("."));
 
 	if ( !LocalSetCwd(work) ) {
@@ -3716,7 +3716,7 @@ BOOL CSFtp::OnInitDialog()
 		DispErrMsg(_T("Can't Change Directory"), tmp);
 	}
 
-	tmp.Format(_T("RemoteUidGid_%s"), (LPCTSTR)m_pSSh->m_HostName);
+	tmp.Format(_T("RemoteUidGid_%s"), (LPCTSTR)m_HostName);
 	m_bUidGid = AfxGetApp()->GetProfileInt(_T("CSFtp"), tmp, FALSE);
 
 	if ( m_bUidGid ) {
@@ -3724,7 +3724,7 @@ BOOL CSFtp::OnInitDialog()
 		MemLoadFile(_T("/etc/group"),  ENDCMD_GROUPFILE);
 	}
 
-	tmp.Format(_T("ReCurDir_%s_%d"), (LPCTSTR)m_pSSh->m_HostName, 0);
+	tmp.Format(_T("ReCurDir_%s_%d"), (LPCTSTR)m_HostName, 0);
 	work = ::AfxGetApp()->GetProfileString(_T("CSFtp"), tmp, _T("."));
 	RemoteSetCwd(work, FALSE);
 	SendWaitQue();
@@ -4596,7 +4596,7 @@ void CSFtp::OnSftpUidgid()
 	RemoteSetCwd(m_RemoteCurDir, FALSE);
 	SendWaitQue();
 
-	tmp.Format(_T("RemoteUidGid_%s"), (LPCTSTR)m_pSSh->m_HostName);
+	tmp.Format(_T("RemoteUidGid_%s"), (LPCTSTR)m_HostName);
 	AfxGetApp()->WriteProfileInt(_T("CSFtp"), tmp, m_bUidGid);
 }
 
@@ -4634,7 +4634,7 @@ void CSFtp::OnTimer(UINT_PTR nIDEvent)
 	switch(nIDEvent) {
 	case SFTP_TIMERID:
 		if ( m_bServerClose ) {
-			PostMessage(WM_RECIVEBUFFER, (WPARAM)FD_CLOSE, (LPARAM)TRUE);
+			PostMessage(WM_RECIVEBUFFER, (WPARAM)FD_CLOSE, (LPARAM)(m_pFifoSftp != NULL ? TRUE : FALSE));
 			break;
 		}
 		if ( m_UpdateCheckMode ) {	// Local
@@ -4670,6 +4670,12 @@ LRESULT CSFtp::OnReceiveBuffer(WPARAM wParam, LPARAM lParam)
 
 		} else if ( (int)wParam == FD_CLOSE ) {
 			m_pFifoSftp = NULL;
+			m_pSSh = NULL;
+			if ( !IsWindowEnabled() || m_bTheadExec ) {		// a dialog of this window is open, OnTimer tries again
+				m_bServerClose = TRUE;
+				SetTimer(SFTP_TIMERID, 200, NULL);
+				return TRUE;
+			}
 			DestroyWindow();
 
 		} else if ( m_pFifoSftp != NULL ) {	// FD_READ
