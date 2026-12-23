@@ -1014,20 +1014,24 @@ void CFifoBase::UnLink(CFifoBase *pMid, int nFd, BOOL bMid)
 
 		// pExtRead->pWrite
 		if ( pExtReadFifo->GetSize() > 0 ) {
-			pWriteFifo->BackBuffer(pExtReadFifo->GetTopPtr(), pExtReadFifo->GetSize());
+			pWriteFifo->PutBuffer(pExtReadFifo->GetTopPtr(), pExtReadFifo->GetSize());		// newer than pWrite
 #ifdef	USE_FIFOMONITER
 			pWriteFifo->m_nBufMoniter = pExtReadFifo->m_nBufMoniter;
 #endif
 		}
 		// pExtWrite->pRead
 		if ( pExtWriteFifo->GetSize() > 0 ) {
-			pReadFifo->PutBuffer(pExtWriteFifo->GetTopPtr(), pExtWriteFifo->GetSize());
+			pReadFifo->BackBuffer(pExtWriteFifo->GetTopPtr(), pExtWriteFifo->GetSize());	// older than pRead
 #ifdef	USE_FIFOMONITER
 			pReadFifo->m_nBufMoniter = pExtWriteFifo->m_nBufMoniter;
 #endif
 		}
 		if ( bWriteEndOf )
 			pWriteFifo->PutBuffer(NULL, 0);
+
+		// Only the middle was told about the data it has not read
+		if ( pReadFifo->GetSize() > 0 || (pReadFifo->m_bEndOf && !pExtWriteFifo->m_bEndOf) )
+			pRight->FifoEvents(pReadFifo->m_nReadNumber, pReadFifo, FD_READ, NULL);
 
 		pReadFifo->Unlock();
 		pWriteFifo->Unlock();
