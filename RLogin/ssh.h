@@ -1024,6 +1024,7 @@ public:
 	inline int GetOpenChanCount() { return m_OpenChanCount; }
 
 	void DelayedCheckExec();
+	void ChannelRemoteEnd(int id, int nStat);
 	void ChannelCheck(int nFd, int fdEvent = 0, void *pParam = NULL);
 
 	class CFifoChannel *GetFifoChannel(int id);

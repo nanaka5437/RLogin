@@ -2394,11 +2394,38 @@ void Cssh::DelayedCheckExec()
 		case 2:
 			SendPacket2((CBuffer *)pDelayedCheck->pParam);
 			break;
+		case 3:
+			ChannelRemoteEnd(pDelayedCheck->nFd, pDelayedCheck->fdEvent);
+			break;
 		}
 		if ( pDelayedCheck->bDelBuf )
 			delete (CBuffer *)pDelayedCheck->pParam;
 		delete pDelayedCheck;
 	}
+}
+void Cssh::ChannelRemoteEnd(int id, int nStat)
+{
+	// SSH2_MSG_CHANNEL_EOF, SSH2_MSG_CHANNEL_CLOSE
+	CFifoChannel *pChan = GetFifoChannel(id);
+
+	if ( pChan == NULL )
+		return;
+
+	if ( (m_SSH2Status & SSH2_STAT_SENTKEXINIT) != 0 ) {	// not before the data in m_DelayedCheck
+		DelayedCheck *pDelayedCheck = new DelayedCheck;
+		pDelayedCheck->type    = 3;
+		pDelayedCheck->nFd     = id;
+		pDelayedCheck->fdEvent = nStat;
+		pDelayedCheck->pParam  = NULL;
+		pDelayedCheck->bDelBuf = FALSE;
+		m_DelayedCheck.AddTail(pDelayedCheck);
+		return;
+	}
+
+	if ( nStat == CHAN_CLOSE_REMOTE )
+		pChan->m_bHaveClose = TRUE;
+
+	ChannelClose(id, nStat);
 }
 void Cssh::ChannelCheck(int nFd, int fdEvent, void *pParam)
 {
@@ -5547,8 +5574,7 @@ int Cssh::SSH2MsgChannelClose(CBuffer *bp)
 	if ( pChan == NULL || (pChan->m_Status & CHAN_OPEN_LOCAL) == 0 )
 		return (-1);
 	
-	pChan->m_bHaveClose = TRUE;
-	ChannelClose(id, CHAN_CLOSE_REMOTE);
+	ChannelRemoteEnd(id, CHAN_CLOSE_REMOTE);
 
 	return 0;
 }
@@ -5576,7 +5602,7 @@ int Cssh::SSH2MsgChannelEof(CBuffer *bp)
 	if ( pChan == NULL || (pChan->m_Status & CHAN_OPEN_LOCAL) == 0 )
 		return (-1);
 		
-	ChannelClose(id, CHAN_ENDOF_REMOTE);
+	ChannelRemoteEnd(id, CHAN_ENDOF_REMOTE);
 
 	return FALSE;
 }
