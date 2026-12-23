@@ -5505,6 +5505,7 @@ int Cssh::SSH2MsgChannelOpen(CBuffer *bp)
 		pChan->m_rPort = port[0];
 
 		pChan->m_pFifoBase = new CFifoSocket(m_pDocument, this);
+		((CFifoSocket *)pChan->m_pFifoBase)->m_bHalfClose = pChan->IsHalfClose();
 		CFifoX11 *pFifoX11 = new CFifoX11(m_pDocument, this, pChan);
 
 		CFifoBase::MidLink(m_pFifoMid, IdToFdIn(pChan->m_LocalID), pFifoX11, FIFO_STDIN, pChan->m_pFifoBase, FIFO_STDIN);

@@ -715,7 +715,7 @@ public:
 	int m_SocksPort;
 
 	// Forwarded sockets, the end of one direction does not close the other one
-	BOOL IsHalfClose() { return (m_Type == SSHFT_REMOTE_SOCKS || m_Type == SSHFT_SOCKET_LOCAL || m_Type == SSHFT_SOCKET_REMOTE ? TRUE : FALSE); }
+	BOOL IsHalfClose() { return (m_Type == SSHFT_REMOTE_SOCKS || m_Type == SSHFT_SOCKET_LOCAL || m_Type == SSHFT_SOCKET_REMOTE || m_Type == SSHFT_AGENT || m_Type == SSHFT_X11 ? TRUE : FALSE); }
 
 	CFifoBase *m_pFifoBase;
 
