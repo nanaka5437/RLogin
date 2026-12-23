@@ -1009,6 +1009,9 @@ void CFifoBase::UnLink(CFifoBase *pMid, int nFd, BOOL bMid)
 		// STDIN  pRead  STDOUT pWrite EXTIN  pExtRead  STDOUT
 		// STDOUT pWrite STDIN  pRead  EXTOUT pExtWrite STDIN
 
+		// The end of data must not get lost with the middle
+		BOOL bWriteEndOf = (pExtReadFifo->m_bEndOf && !pWriteFifo->m_bEndOf ? TRUE : FALSE);
+
 		// pExtRead->pWrite
 		if ( pExtReadFifo->GetSize() > 0 ) {
 			pWriteFifo->BackBuffer(pExtReadFifo->GetTopPtr(), pExtReadFifo->GetSize());
@@ -1023,6 +1026,8 @@ void CFifoBase::UnLink(CFifoBase *pMid, int nFd, BOOL bMid)
 			pReadFifo->m_nBufMoniter = pExtWriteFifo->m_nBufMoniter;
 #endif
 		}
+		if ( bWriteEndOf )
+			pWriteFifo->PutBuffer(NULL, 0);
 
 		pReadFifo->Unlock();
 		pWriteFifo->Unlock();
@@ -1893,6 +1898,7 @@ CFifoSocket::CFifoSocket(class CRLoginDoc *pDoc, class CExtSocket *pSock) : CFif
 	m_nSocketType = SOCK_STREAM;
 
 	m_TimeOut = 0;
+	m_bHalfClose = FALSE;
 }
 CFifoSocket::~CFifoSocket()
 {
@@ -2207,7 +2213,27 @@ BOOL CFifoSocket::SocketLoop()
 		if ( SendTimeOut != 0 )
 			n |= 01;	// 1 << FIFO_STDIN
 
-		if ( ReadWriteEvent(n) <= 0 && (nCloseFlag & CLOSEFLAG_RECVEND) != 0 )
+		if ( m_bHalfClose ) {
+			ReadWriteEvent(n);
+
+			// Both directions are done
+			if ( (nCloseFlag & (CLOSEFLAG_RECVEND | CLOSEFLAG_WRITE)) == (CLOSEFLAG_RECVEND | CLOSEFLAG_WRITE) && GetDataSize(FIFO_STDOUT) <= 0 )
+				break;
+
+			// ReadWriteEvent does not wait for FIFO_STDIN after Endof Set
+			if ( (nCloseFlag & CLOSEFLAG_WRITE) == 0 && (fdEvents & FD_WRITE) == 0 && SendTimeOut == 0 ) {
+				CFifoBuffer *pFifo = GetFifo(FIFO_STDIN);
+				BOOL bEndOf = (pFifo == NULL || pFifo->m_bEndOf ? TRUE : FALSE);
+				if ( pFifo != NULL )
+					RelFifo(pFifo);
+				if ( bEndOf ) {
+					NetworkEvents.lNetworkEvents = FD_WRITE;
+					NetworkEvents.iErrorCode[FD_WRITE_BIT] = 0;
+					goto SOCKETEVENT;
+				}
+			}
+
+		} else if ( ReadWriteEvent(n) <= 0 && (nCloseFlag & CLOSEFLAG_RECVEND) != 0 )
 			break;
 
 		if ( (nCloseFlag & CLOSEFLAG_EVENT) == 0 ) {
@@ -2231,7 +2257,7 @@ BOOL CFifoSocket::SocketLoop()
 				TimeOut = RecvTimeOut;
 		} else if ( SendTimeOut != 0 ) {
 			TimeOut = SendTimeOut;
-		} else if ( (nCloseFlag & CLOSEFLAG_RECVEND) != 0 ) {
+		} else if ( !m_bHalfClose && (nCloseFlag & CLOSEFLAG_RECVEND) != 0 ) {
 			TimeOut = 3 * CLOCKS_PER_SEC;
 		} else if ( m_TimeOut > 0 ) {
 			now = clock();
@@ -2282,7 +2308,7 @@ BOOL CFifoSocket::SocketLoop()
 				if ( NetworkEvents.lNetworkEvents != 0 )
 					goto SOCKETEVENT;
 
-			} else if ( (nCloseFlag & CLOSEFLAG_RECVEND) != 0 ) {
+			} else if ( !m_bHalfClose && (nCloseFlag & CLOSEFLAG_RECVEND) != 0 ) {
 				m_nLastError = 0;
 				return FALSE;
 			}
@@ -2334,13 +2360,16 @@ BOOL CFifoSocket::SocketLoop()
 					m_nLastError = NetworkEvents.iErrorCode[FD_CLOSE_BIT];
 					return FALSE;
 				} else {
-					Read(FIFO_STDIN, NULL, 0);				// Endof Set
+					if ( !m_bHalfClose ) {		// the peer may only have ended its own side
+						Read(FIFO_STDIN, NULL, 0);				// Endof Set
+						nCloseFlag |= CLOSEFLAG_WRITE;
+					}
 					if ( (NetworkEvents.lNetworkEvents & FD_READ) == 0 ) {
 						// Read the rest, FIFO_STDOUT is Endof Set when recv returns no data
 						NetworkEvents.lNetworkEvents |= FD_READ;
 						NetworkEvents.iErrorCode[FD_READ_BIT] = 0;
 					}
-					nCloseFlag |= (CLOSEFLAG_WRITE | CLOSEFLAG_READ);
+					nCloseFlag |= CLOSEFLAG_READ;
 				}
 			}
 
@@ -2437,10 +2466,19 @@ BOOL CFifoSocket::SocketLoop()
 							break;
 						} else if ( n < 0 ) {
 							fdEvents &= ~FD_WRITE;
+							if ( m_bHalfClose && (nCloseFlag & CLOSEFLAG_WRITE) == 0 )
+								::shutdown(m_hSocket, SD_SEND);		// all data is written
 							nCloseFlag |= CLOSEFLAG_WRITE;
 							break;
 						} else {
 							if ( (len = ::send(m_hSocket, (const char *)buffer, n, 0)) <= 0 ) {
+								if ( m_bHalfClose && WSAGetLastError() != WSAEWOULDBLOCK ) {
+									// The peer is gone, only its last data is still of use
+									Read(FIFO_STDIN, NULL, 0);
+									fdEvents &= ~FD_WRITE;
+									nCloseFlag |= CLOSEFLAG_WRITE;
+									break;
+								}
 								fdEvents |= FD_WRITE;
 								break;
 							} else {
@@ -2515,7 +2553,7 @@ BOOL CFifoSocket::SocketLoop()
 						m_nLastError = (int)(UINT_PTR)pFifoMsg->buffer;
 						Read(FIFO_STDIN, NULL, 0);
 						Write(FIFO_STDOUT, NULL, 0);
-						nCloseFlag |= (CLOSEFLAG_WRITE | CLOSEFLAG_READ);
+						nCloseFlag |= (m_bHalfClose ? CLOSEFLAG_READ : (CLOSEFLAG_WRITE | CLOSEFLAG_READ));		// first write the rest
 						break;
 					}
 					break;

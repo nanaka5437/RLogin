@@ -2028,6 +2028,7 @@ BOOL Cssh::ChannelOpen(int id, LPCTSTR lpszHostAddress, UINT nHostPort, DWORD Ti
 	pChan->m_pFifoBase = new CFifoSocket(m_pDocument, this);
 
 	((CFifoSocket *)pChan->m_pFifoBase)->m_TimeOut = TimeOut;
+	((CFifoSocket *)pChan->m_pFifoBase)->m_bHalfClose = pChan->IsHalfClose();
 
 	CFifoBase::Link(m_pFifoMid, nFd, pChan->m_pFifoBase, FIFO_STDIN);
 
@@ -2037,6 +2038,7 @@ BOOL Cssh::ChannelOpen(int id, LPCTSTR lpszHostAddress, UINT nHostPort, DWORD Ti
 	return TRUE;
 }
 /*
+The table is for channels without IsHalfClose(), see ChannelHalfClose()
 =================================
 RecvEOF			CHAN_ENDOF_REMOTE	0
 	SendEOF
@@ -2101,6 +2103,55 @@ RecvClose		CHAN_CLOSE_REMOTE	8
 	ChannelClose		8->99
 =================================
 */
+#define	SendChanMsg(msg) { tmp.Clear(); tmp.Put8Bit(msg); tmp.Put32Bit(pChan->m_RemoteID); SendPacket2(&tmp); }
+
+BOOL Cssh::ChannelHalfClose(int id, int nStat)
+{
+	// Each direction ends on its own, returns TRUE when the channel is done
+	int len;
+	CFifoChannel *pChan = GetFifoChannel(id);
+	CBuffer tmp;
+
+	switch(nStat) {
+	case CHAN_ENDOF_LOCAL:		// OnRead
+		pChan->m_Stage |= CHAN_HALF_ENDLOCAL;
+		break;
+	case CHAN_ENDOF_REMOTE:		// RecvEOF
+		pChan->m_Stage |= CHAN_HALF_ENDREMOTE;
+		m_pFifoMid->Write(IdToFdOut(id), NULL, 0);	// Channel Read Endof
+		break;
+	case CHAN_CLOSE_LOCAL:		// OnClose
+		pChan->m_Stage |= CHAN_HALF_CLOSELOCAL;
+		break;
+	case CHAN_CLOSE_REMOTE:		// RecvClose
+		if ( (pChan->m_Stage & CHAN_HALF_CLOSEREMOTE) == 0 && (pChan->m_Stage & CHAN_HALF_CLOSELOCAL) == 0 ) {
+			m_pFifoMid->SendFdEvents(IdToFdOut(id), FD_CLOSE, NULL);
+			m_pFifoMid->Read(IdToFdIn(id), NULL, 0);	// Channel Write Block
+			// Nobody wants this data, OnRead is not called while the window is used up
+			if ( (len = m_pFifoMid->GetDataSize(IdToFdIn(id))) > 0 )
+				m_pFifoMid->Consume(IdToFdIn(id), len);
+		}
+		pChan->m_Stage |= CHAN_HALF_CLOSEREMOTE;
+		break;
+	}
+
+	// The last data of a closed socket may still wait for the window
+	if ( (pChan->m_Stage & CHAN_HALF_CLOSELOCAL) != 0 && m_pFifoMid->GetDataSize(IdToFdIn(id)) <= 0 )
+		pChan->m_Stage |= CHAN_HALF_ENDLOCAL;
+
+	if ( (pChan->m_Stage & CHAN_HALF_ENDLOCAL) != 0 && (pChan->m_Stage & (CHAN_HALF_SENTEOF | CHAN_HALF_SENTCLOSE | CHAN_HALF_CLOSEREMOTE)) == 0 ) {
+		pChan->m_Stage |= CHAN_HALF_SENTEOF;
+		SendChanMsg(SSH2_MSG_CHANNEL_EOF);
+	}
+
+	if ( (pChan->m_Stage & CHAN_HALF_SENTCLOSE) == 0 && ((pChan->m_Stage & CHAN_HALF_CLOSEREMOTE) != 0 ||
+			(pChan->m_Stage & (CHAN_HALF_ENDLOCAL | CHAN_HALF_CLOSELOCAL)) == (CHAN_HALF_ENDLOCAL | CHAN_HALF_CLOSELOCAL)) ) {
+		pChan->m_Stage |= CHAN_HALF_SENTCLOSE;
+		SendChanMsg(SSH2_MSG_CHANNEL_CLOSE);
+	}
+
+	return ((pChan->m_Stage & (CHAN_HALF_CLOSELOCAL | CHAN_HALF_CLOSEREMOTE)) == (CHAN_HALF_CLOSELOCAL | CHAN_HALF_CLOSEREMOTE) ? TRUE : FALSE);
+}
 void Cssh::ChannelClose(int id, int nStat)
 {
 	CFifoChannel *pChan = GetFifoChannel(id);
@@ -2109,13 +2160,14 @@ void Cssh::ChannelClose(int id, int nStat)
 	if ( pChan == NULL )
 		return;
 
-#define	SendChanMsg(msg) { tmp.Clear(); tmp.Put8Bit(msg); tmp.Put32Bit(pChan->m_RemoteID); SendPacket2(&tmp); }
-
 	//TRACE("ChannelClose #%d %d %d\n", id, nStat, pChan->m_Stage);
 
 	ASSERT(nStat == 0 || pChan->m_RemoteID != (-1));
 
-	switch(pChan->m_Stage) {
+	if ( nStat != 0 && pChan->IsHalfClose() ) {
+		if ( !ChannelHalfClose(id, nStat) )
+			return;
+	} else switch(pChan->m_Stage) {
 	case 0:
 		switch(nStat) {
 		case CHAN_ENDOF_LOCAL:		// OnRead
@@ -2555,6 +2607,7 @@ void Cssh::ChannelAccept(int id, SOCKET socket)
 		pNewChan->m_pFifoBase = new CFifoSocket(m_pDocument, this);
 
 		((CFifoSocket *)pNewChan->m_pFifoBase)->m_TimeOut = pChan->m_TimeOut;
+		((CFifoSocket *)pNewChan->m_pFifoBase)->m_bHalfClose = pNewChan->IsHalfClose();
 
 		CFifoBase::Link(m_pFifoMid, IdToFdIn(pNewChan->m_LocalID), pNewChan->m_pFifoBase, FIFO_STDIN);
 
@@ -2576,6 +2629,7 @@ void Cssh::ChannelAccept(int id, SOCKET socket)
 		CFifoSocks *pFifoSocks = new CFifoSocks(m_pDocument, this, pNewChan);
 
 		((CFifoSocket *)pNewChan->m_pFifoBase)->m_TimeOut = pChan->m_TimeOut;
+		((CFifoSocket *)pNewChan->m_pFifoBase)->m_bHalfClose = pNewChan->IsHalfClose();
 
 		pFifoSocks->m_rFd = FIFO_EXTIN;
 		pFifoSocks->m_wFd = FIFO_EXTOUT;
@@ -2602,6 +2656,7 @@ void Cssh::SocksResult(class CFifoSocks *pFifoSocks)
 			CFifoSocket *pFifoSocket = new CFifoSocket(m_pDocument, this);
 
 			pFifoSocket->m_TimeOut = pChan->m_TimeOut;
+			pFifoSocket->m_bHalfClose = pChan->IsHalfClose();
 
 			pChan->m_rHost = LocalStr(pFifoSocks->m_HostName);
 			pChan->m_rPort = pFifoSocks->m_HostPort;
