@@ -5543,6 +5543,7 @@ int Cssh::SSH2MsgChannelOpen(CBuffer *bp)
 
 		if ( m_Permit[i].m_Type == PFD_RSOCKS ) {
 			pChan->m_Type = SSHFT_REMOTE_SOCKS;
+			pChan->m_TimeOut = m_Permit[i].m_TimeOut;
 			pChan->m_pFifoBase = new CFifoSocks(m_pDocument, this, pChan);
 
 			((CFifoSocks *)pChan->m_pFifoBase)->m_rFd = FIFO_STDIN;
