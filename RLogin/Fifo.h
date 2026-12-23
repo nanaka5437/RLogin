@@ -430,6 +430,8 @@ public:
 	int m_nSocketType;
 	int m_TimeOut;
 	BOOL m_bHalfClose;		// the end of one direction does not close the other one
+	CBuffer m_OpenReply[2];		// proxy answer, sent to FIFO_STDOUT when Open has failed [0] or is connected [1]
+	void SendOpenReply(BOOL bConnect);
 
 public:
 	CFifoSocket(class CRLoginDoc *pDoc, class CExtSocket *pSock);
